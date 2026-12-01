@@ -31,7 +31,8 @@ function setup() {
       define(name, constructor) { elements[name] = constructor; },
     },
   };
-  const languages = ["en-US", "en-GB", "fr", "de", "hu"];
+  const languages = fs.readdirSync(path.join(__dirname, "../src/localize/languages"))
+    .filter(name => name.endsWith(".json")).sort().map(name => name.slice(0, -5));
   const translations = Object.fromEntries(languages.map(language => [
     language,
     JSON.parse(fs.readFileSync(
@@ -74,7 +75,7 @@ test("normalizes configured section ordering", () => {
   const {helpers} = setup();
   assert.deepEqual(
     Array.from(helpers.orderedGroupKeys(["sensors", "controls", "sensors", "unknown"])),
-    ["sensors", "controls", "actions", "heating", "environment", "energy", "safety", "diagnostics", "system"],
+    ["sensors", "controls", "actions", "heating", "environment", "energy", "tariffs", "safety", "diagnostics", "system"],
   );
 });
 
@@ -117,7 +118,8 @@ test("localizes panel labels from Home Assistant's language", () => {
   assert.equal(helpers.localize("panel.at_a_glance", {language:"fr"}), "Vue d’ensemble");
   assert.equal(helpers.localize("group.controls", {language:"de"}), "Hub-Steuerung");
   assert.equal(helpers.localize("panel.at_a_glance", {language:"hu"}), "Áttekintés");
-  assert.equal(helpers.localize("panel.at_a_glance", {language:"es"}), "At a glance");
+  assert.equal(helpers.localize("panel.at_a_glance", {language:"es"}), "De un vistazo");
+  assert.equal(helpers.localize("panel.at_a_glance", {language:"ja"}), "At a glance");
   const nativeKeys = {
     "common.close":"ui.card.cover.close_cover",
     "common.cancel":"ui.common.cancel",
@@ -147,7 +149,8 @@ test("localizes panel labels from Home Assistant's language", () => {
 });
 
 test("keeps translated locale keys and placeholders aligned with English", () => {
-  const languages = ["de", "fr", "hu"];
+  const languages = fs.readdirSync(path.join(__dirname, "../src/localize/languages"))
+    .filter(name => name.endsWith(".json") && !name.startsWith("en-")).map(name => name.slice(0, -5));
   const english = JSON.parse(fs.readFileSync(
     path.join(__dirname, "../src/localize/languages/en-US.json"),
     "utf8",
@@ -688,7 +691,7 @@ test("saves visual visibility settings through the shared panel API", async () =
         hidden_sections:["controls"],
         hidden_entities:["sensor.hidden"],
         show_entity_ids:true,
-        section_order:["actions", "controls", "heating", "environment", "energy", "safety", "sensors", "diagnostics", "system"],
+        section_order:["actions", "controls", "heating", "environment", "energy", "tariffs", "safety", "sensors", "diagnostics", "system"],
         section_flow:"vertical",
       },
       Workshop:{layout:"compact"},
@@ -870,4 +873,62 @@ test("does not rewrite unchanged collapsed state during normal renders", () => {
   group.open = false;
   panel._captureSectionState();
   assert.equal(writes, 1);
+});
+
+
+test("groups all tariff metrics by registry identity even after renaming", () => {
+  const {helpers} = setup();
+  for (const key of ["current_price", "current_price_100_multiplier", "daily_average", "daily_average_100_multiplier", "current_day", "forecast"]) {
+    const entry = {entity_id:"sensor.renamed_rate", translation_key:`energy_tariff_${key}`, name:"My custom name"};
+    assert.equal(helpers.groupFor(entry, state(entry.entity_id, 0)), "tariffs");
+    assert.equal(helpers.groupFor(entry, state(entry.entity_id, "unavailable")), "tariffs");
+  }
+  assert.equal(helpers.groupFor({entity_id:"sensor.energy_tariff_fake"}, state("sensor.energy_tariff_fake", 1)), "sensors");
+  assert.equal(helpers.localize("group.tariffs", {language:"en-GB"}), "Energy tariffs");
+  assert.equal(helpers.localize("group.tariffs", {language:"fr"}), "Tarifs de l’énergie");
+});
+
+test("tariff section is empty by default and obeys hub, disabled and visibility filters", () => {
+  const {Panel, helpers} = setup();
+  const panel = new Panel();
+  panel._hub = "Home";
+  panel._config = {hubs:["Home"], hub_ids:{Home:"hub-a"}, card_configs:{Home:{}}};
+  panel._devices = [{id:"device-a", config_entries:["hub-a"], manufacturer:"Drayton", model:"HubR"}];
+  const entry = {entity_id:"sensor.renamed_rate", platform:"wiser", device_id:"device-a", config_entry_id:"hub-a", translation_key:"energy_tariff_current_price"};
+  panel._entries = [];
+  panel._hass = {states:{}, language:"en-GB"};
+  assert.doesNotMatch(panel._groups(panel._visibleEntities()), /data-group="tariffs"/);
+  panel._entries = [entry, {...entry, entity_id:"sensor.disabled_rate", disabled_by:"user"}, {...entry, entity_id:"sensor.foreign_rate", config_entry_id:"hub-b", device_id:"device-b"}];
+  panel._hass.states = Object.fromEntries(panel._entries.map(item => [item.entity_id, state(item.entity_id, 0)]));
+  const visible = panel._visibleEntities();
+  assert.equal(visible.length, 1);
+  assert.match(panel._groups(visible), /data-group="tariffs"/);
+  assert.match(panel._groups(visible), /Energy tariffs/);
+  panel._config.card_configs.Home.hidden_sections = ["tariffs"];
+  assert.doesNotMatch(panel._groups(visible), /data-group="tariffs"/);
+  const originalOrder = ["system", "energy", "sensors"];
+  const order = Array.from(helpers.orderedGroupKeys(originalOrder));
+  assert.deepEqual(order.slice(0, 3), originalOrder);
+  assert.ok(order.includes("tariffs"));
+});
+
+
+test("includes every Wiser language and resolves regional codes and Norwegian aliases", () => {
+  const {helpers} = setup();
+  const names = fs.readdirSync(path.join(__dirname, "../src/localize/languages"))
+    .filter(name => name.endsWith(".json")).map(name => name.slice(0, -5)).sort();
+  for (const language of ["da", "de", "en-GB", "en-US", "es", "fi", "fr", "hu", "nb", "nl", "pt", "sv"]) {
+    assert.ok(names.includes(language), `Missing Wiser language: ${language}`);
+  }
+  for (const [locale, language, label] of [
+    ["da-DK", "da", "Energitariffer"], ["es-MX", "es", "Tarifas de energía"],
+    ["fi-FI", "fi", "Energiatariffit"], ["no-NO", "nb", "Energitariffer"],
+    ["nb-NO", "nb", "Energitariffer"], ["nl-NL", "nl", "Energietarieven"],
+    ["pt-BR", "pt", "Tarifas de energia"], ["sv-SE", "sv", "Energitariffer"],
+  ]) {
+    const hass = {locale:{language:locale}};
+    assert.equal(helpers.languageFor(hass), language);
+    assert.equal(helpers.localize("group.tariffs", hass), label);
+    assert.equal(helpers.localize("panel.chart_history", hass, {name:"Kitchen"}).includes("Kitchen"), true);
+  }
 });

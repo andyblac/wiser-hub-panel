@@ -345,17 +345,24 @@ function fixtureData() {
     );
     assert.equal(await page.getByRole("img", {name:/24-hour history for Hub temperature/}).count(), 1);
     await page.setViewportSize({width:375, height:700});
-    await page.waitForFunction(() => Math.round(document
-      .querySelector("wiser-hub-panel")
-      ?.shadowRoot.querySelector('[data-action="diagnostics"]')
-      ?.getBoundingClientRect().width || 0) === 44);
+    // Capture one current DOM snapshot: a queued panel render can replace the button
+    // between waiting for its width and evaluating a previously resolved element.
+    const diagnosticsSnapshot = await page.waitForFunction(() => {
+      const element = document.querySelector("wiser-hub-panel")
+        ?.shadowRoot.querySelector('[data-action="diagnostics"]');
+      if (!element?.isConnected) return false;
+      const layout = {
+        width:element.getBoundingClientRect().width,
+        labelDisplay:getComputedStyle(element.querySelector(".diagnostics-label")).display,
+        actionsPosition:getComputedStyle(element.parentElement).position,
+      };
+      return layout.width === 44 && layout.labelDisplay === "none" && layout.actionsPosition === "absolute"
+        ? layout : false;
+    });
+    const diagnosticsLayout = await diagnosticsSnapshot.jsonValue();
+    await diagnosticsSnapshot.dispose();
     const diagnostics = page.locator('wiser-hub-panel [data-action="diagnostics"]');
     assert.equal(await diagnostics.locator(".diagnostics-label").textContent(), "Download diagnostics");
-    const diagnosticsLayout = await diagnostics.evaluate(element => ({
-      width:element.getBoundingClientRect().width,
-      labelDisplay:getComputedStyle(element.querySelector(".diagnostics-label")).display,
-      actionsPosition:getComputedStyle(element.parentElement).position,
-    }));
     assert.equal(diagnosticsLayout.width, 44);
     assert.equal(diagnosticsLayout.labelDisplay, "none");
     assert.equal(diagnosticsLayout.actionsPosition, "absolute");
@@ -489,7 +496,7 @@ function fixtureData() {
     assert.equal(saved.configs.Home.show_entity_ids, true);
     assert.equal(saved.configs.Home.section_flow, "vertical");
     assert.deepEqual(saved.configs.Home.section_order, [
-      "actions", "controls", "heating", "environment", "energy",
+      "actions", "controls", "heating", "environment", "energy", "tariffs",
       "safety", "sensors", "diagnostics", "system",
     ]);
     assert.deepEqual(saved.configs.Workshop, {});
@@ -500,6 +507,34 @@ function fixtureData() {
       .querySelector("wiser-hub-panel")
       ?.shadowRoot.querySelector(".entity-copy small"));
     assert.ok(await page.locator("wiser-hub-panel .entity-copy small").count() > 0);
+    await search.fill("");
+    assert.equal(await panel.locator('details[data-group="tariffs"]').count(), 0);
+    await page.evaluate(() => {
+      const {panel, hass} = window.fixture;
+      const entries = [
+        {entity_id:"sensor.renamed_tariff", platform:"wiser", device_id:"device-a", config_entry_id:"hub-a", translation_key:"energy_tariff_current_price"},
+        {entity_id:"sensor.tariff_forecast", platform:"wiser", device_id:"device-a", config_entry_id:"hub-a", translation_key:"energy_tariff_forecast"},
+        {entity_id:"sensor.disabled_tariff", platform:"wiser", device_id:"device-a", config_entry_id:"hub-a", translation_key:"energy_tariff_daily_average", disabled_by:"user"},
+        {entity_id:"sensor.foreign_tariff", platform:"wiser", device_id:"device-b", config_entry_id:"hub-b", translation_key:"energy_tariff_current_price"},
+      ];
+      panel._entries.push(...entries);
+      const states = {...hass.states};
+      for (const entry of entries) states[entry.entity_id] = {entity_id:entry.entity_id, state:"0", attributes:{friendly_name:entry.entity_id === "sensor.renamed_tariff" ? "My custom rate" : entry.entity_id}};
+      panel.hass = {...hass, states};
+    });
+    const tariffs = panel.locator('details[data-group="tariffs"]');
+    await tariffs.waitFor();
+    assert.match(await tariffs.locator('summary strong').innerText(), /Energy tariffs/);
+    assert.equal(await tariffs.locator('.entity-row').count(), 2);
+    assert.match(await tariffs.innerText(), /My custom rate/);
+    await page.setViewportSize({width:390, height:844});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.evaluate(() => {
+      const panel = window.fixture.panel;
+      panel.hass = {...panel._hass, language:"es", locale:{language:"es-ES"}};
+    });
+    await tariffs.locator('summary strong').filter({hasText:"Tarifas de energía"}).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

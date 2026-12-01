@@ -1,10 +1,11 @@
-import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import {mkdirSync, readFileSync, readdirSync, writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import buildVersion from "./build-version.mjs";
 
 const root = new URL("../", import.meta.url);
 const source = readFileSync(new URL("src/wiser-hub-panel.js", root), "utf8");
-const translationNames = ["en-US", "en-GB", "fr", "de", "hu"];
+const translationNames = readdirSync(new URL("src/localize/languages/", root))
+  .filter(name => name.endsWith(".json")).sort().map(name => name.slice(0, -5));
 const translations = Object.fromEntries(translationNames.map(language => [
   language,
   JSON.parse(readFileSync(new URL(`src/localize/languages/${language}.json`, root), "utf8")),

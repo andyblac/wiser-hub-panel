@@ -2,6 +2,7 @@
 (() => {
   const VERSION = "__WISER_HUB_PANEL_VERSION__";
   const TRANSLATIONS = __WISER_HUB_TRANSLATIONS__;
+  const LANGUAGE_KEYS = new Map(Object.keys(TRANSLATIONS).map(language => [language.toLowerCase(), language]));
   const pluralFormatters = new Map();
   const relativeTimeFormatters = new Map();
   const numberFormatters = new Map();
@@ -43,11 +44,8 @@
       || (typeof document !== "undefined" ? document.documentElement?.lang : "")
       || "en-US"
     ).replace(/_/g, "-").toLowerCase();
-    if (language === "en-gb") return "en-GB";
-    if (language === "fr" || language.startsWith("fr-")) return "fr";
-    if (language === "de" || language.startsWith("de-")) return "de";
-    if (language === "hu" || language.startsWith("hu-")) return "hu";
-    return "en-US";
+    const base = language.split("-", 1)[0];
+    return LANGUAGE_KEYS.get(language) || LANGUAGE_KEYS.get(base === "no" ? "nb" : base) || "en-US";
   }
 
   function localize(key, hass, values = {}) {
@@ -120,6 +118,7 @@
     ["heating", "group.heating", "mdi:radiator"],
     ["environment", "group.environment", "mdi:home-thermometer-outline"],
     ["energy", "group.energy", "mdi:flash"],
+    ["tariffs", "group.tariffs", "mdi:cash-clock"],
     ["safety", "group.safety", "mdi:shield-check-outline"],
     ["sensors", "group.sensors", "mdi:gauge"],
     ["diagnostics", "group.diagnostics", "mdi:stethoscope"],
@@ -191,6 +190,7 @@
   function groupFor(entry, state) {
     const domain = domainOf(entry.entity_id);
     const kind = deviceClass(state);
+    if (domain === "sensor" && entry.translation_key?.startsWith("energy_tariff_")) return "tariffs";
     if (domain === "update") return "system";
     if (entry.entity_category === "diagnostic" || DIAGNOSTIC_CLASSES.has(kind)) return "diagnostics";
     if (domain === "climate" || entry.entity_id.includes("hot_water")) return "heating";
