@@ -496,7 +496,7 @@ function fixtureData() {
     assert.equal(saved.configs.Home.show_entity_ids, true);
     assert.equal(saved.configs.Home.section_flow, "vertical");
     assert.deepEqual(saved.configs.Home.section_order, [
-      "actions", "controls", "heating", "environment", "energy", "tariffs",
+      "actions", "controls", "heating", "seasonal_comfort", "environment", "energy", "tariffs",
       "safety", "sensors", "diagnostics", "system",
     ]);
     assert.deepEqual(saved.configs.Workshop, {});
@@ -535,6 +535,35 @@ function fixtureData() {
     });
     await tariffs.locator('summary strong').filter({hasText:"Tarifas de energía"}).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await panel.locator('details[data-group="seasonal_comfort"]').count(), 0);
+    await page.evaluate(() => {
+      const panel = window.fixture.panel;
+      const entries = [
+        {entity_id:"switch.custom_comfort", translation_key:"seasonal_comfort_enabled", entity_category:"config"},
+        {entity_id:"number.comfort_threshold", translation_key:"indoor_discomfort_temperature", entity_category:"config"},
+        {entity_id:"sensor.outside_reading", translation_key:"weather_temperature"},
+        {entity_id:"binary_sensor.comfort_ready", translation_key:"summer_comfort_available"},
+        {entity_id:"binary_sensor.unsupported_comfort", translation_key:"summer_discomfort_prevention", disabled_by:"integration"},
+        {entity_id:"switch.disabled_comfort", translation_key:"summer_comfort_enabled", disabled_by:"user"},
+        {entity_id:"switch.other_hub_comfort", translation_key:"seasonal_comfort_enabled", config_entry_id:"hub-b", device_id:"device-b"},
+      ].map(entry => ({platform:"wiser", config_entry_id:"hub-a", device_id:"device-a", ...entry}));
+      panel._entries.push(...entries);
+      const states = {...panel._hass.states};
+      for (const entry of entries) states[entry.entity_id] = {
+        entity_id:entry.entity_id, state:entry.entity_id.startsWith("sensor.") ? "-2" : entry.entity_id.startsWith("number.") ? "25" : "off",
+        attributes:{friendly_name:entry.entity_id === "switch.custom_comfort" ? "My comfort automation" : entry.entity_id, min:10, max:40, step:1},
+      };
+      panel.hass = {...panel._hass, language:"en-GB", locale:{language:"en-GB"}, states};
+    });
+    const seasonalComfort = panel.locator('details[data-group="seasonal_comfort"]');
+    await seasonalComfort.waitFor();
+    assert.equal(await seasonalComfort.locator('summary strong').innerText(), "Seasonal comfort");
+    assert.equal(await seasonalComfort.locator('.entity-row').count(), 4);
+    assert.match(await seasonalComfort.innerText(), /My comfort automation/);
+    await seasonalComfort.locator('[data-action="more"][data-entity="switch.custom_comfort"]').first().click();
+    assert.equal(await page.evaluate(() => window.moreInfoEntity), "switch.custom_comfort");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({path:"/private/tmp/wiser-hub-seasonal-comfort-mobile.png", fullPage:true});
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

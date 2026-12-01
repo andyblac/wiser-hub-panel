@@ -116,6 +116,7 @@
     ["controls", "group.controls", "mdi:tune-variant"],
     ["actions", "group.actions", "mdi:gesture-tap-button"],
     ["heating", "group.heating", "mdi:radiator"],
+    ["seasonal_comfort", "group.seasonal_comfort", "mdi:sofa"],
     ["environment", "group.environment", "mdi:home-thermometer-outline"],
     ["energy", "group.energy", "mdi:flash"],
     ["tariffs", "group.tariffs", "mdi:cash-clock"],
@@ -187,10 +188,25 @@
       && !STATIC_READING.test(`${entry.entity_id} ${entityName(state, entry)}`);
   }
 
+  const SEASONAL_COMFORT_DOMAINS = {
+    seasonal_comfort_enabled:"switch",
+    summer_comfort_enabled:"switch",
+    indoor_discomfort_temperature:"number",
+    outdoor_discomfort_temperature:"number",
+    summer_discomfort_prevention:"binary_sensor",
+    summer_comfort_available:"binary_sensor",
+    weather_temperature:"sensor",
+    weather_next_day_2pm_temperature:"sensor",
+    respect_seasonal_comfort:"switch",
+    respect_summer_comfort:"switch",
+    include_in_summer_comfort:"switch",
+  };
+
   function groupFor(entry, state) {
     const domain = domainOf(entry.entity_id);
     const kind = deviceClass(state);
     if (domain === "sensor" && entry.translation_key?.startsWith("energy_tariff_")) return "tariffs";
+    if (SEASONAL_COMFORT_DOMAINS[entry.translation_key] === domain) return "seasonal_comfort";
     if (domain === "update") return "system";
     if (entry.entity_category === "diagnostic" || DIAGNOSTIC_CLASSES.has(kind)) return "diagnostics";
     if (domain === "climate" || entry.entity_id.includes("hot_water")) return "heating";

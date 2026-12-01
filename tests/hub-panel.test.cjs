@@ -75,7 +75,7 @@ test("normalizes configured section ordering", () => {
   const {helpers} = setup();
   assert.deepEqual(
     Array.from(helpers.orderedGroupKeys(["sensors", "controls", "sensors", "unknown"])),
-    ["sensors", "controls", "actions", "heating", "environment", "energy", "tariffs", "safety", "diagnostics", "system"],
+    ["sensors", "controls", "actions", "heating", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "diagnostics", "system"],
   );
 });
 
@@ -691,7 +691,7 @@ test("saves visual visibility settings through the shared panel API", async () =
         hidden_sections:["controls"],
         hidden_entities:["sensor.hidden"],
         show_entity_ids:true,
-        section_order:["actions", "controls", "heating", "environment", "energy", "tariffs", "safety", "sensors", "diagnostics", "system"],
+        section_order:["actions", "controls", "heating", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "sensors", "diagnostics", "system"],
         section_flow:"vertical",
       },
       Workshop:{layout:"compact"},
@@ -931,4 +931,54 @@ test("includes every Wiser language and resolves regional codes and Norwegian al
     assert.equal(helpers.localize("group.tariffs", hass), label);
     assert.equal(helpers.localize("panel.chart_history", hass, {name:"Kitchen"}).includes("Kitchen"), true);
   }
+});
+
+test("seasonal comfort groups related controls and weather using registry identity", () => {
+  const {helpers, Panel} = setup();
+  for (const [domain, key, attributes, category] of [
+    ["switch", "seasonal_comfort_enabled", {}, "config"],
+    ["switch", "summer_comfort_enabled", {}, "config"],
+    ["number", "indoor_discomfort_temperature", {device_class:"temperature"}, "config"],
+    ["number", "outdoor_discomfort_temperature", {device_class:"temperature"}, "config"],
+    ["binary_sensor", "summer_comfort_available", {}, undefined],
+    ["binary_sensor", "summer_discomfort_prevention", {}, undefined],
+    ["sensor", "weather_temperature", {device_class:"temperature"}, undefined],
+    ["sensor", "weather_next_day_2pm_temperature", {device_class:"temperature"}, undefined],
+    ["switch", "respect_seasonal_comfort", {}, undefined],
+    ["switch", "respect_summer_comfort", {}, undefined],
+    ["switch", "include_in_summer_comfort", {}, undefined],
+  ]) {
+    const id = `${domain}.renamed_control`;
+    assert.equal(helpers.groupFor({entity_id:id, translation_key:key, entity_category:category}, state(id, "unavailable", attributes)), "seasonal_comfort");
+  }
+  assert.equal(helpers.groupFor({entity_id:"sensor.unrelated", translation_key:"seasonal_comfort_enabled"}, state("sensor.unrelated", 20)), "sensors");
+  assert.equal(helpers.groupFor({entity_id:"switch.comfort", translation_key:"comfort_mode"}, state("switch.comfort", "on")), "controls");
+  assert.equal(helpers.groupFor({entity_id:"sensor.seasonal_comfort"}, state("sensor.seasonal_comfort", 20)), "sensors");
+  const panel = new Panel();
+  panel._hub = "Home";
+  panel._config = {hubs:["Home"], card_configs:{Home:{}}};
+  panel._hass = {language:"en-GB", states:{}};
+  assert.doesNotMatch(panel._groups([]), /data-group="seasonal_comfort"/);
+  const item = {entry:{entity_id:"switch.custom_name", translation_key:"seasonal_comfort_enabled"}, state:state("switch.custom_name", "off")};
+  assert.match(panel._groups([item]), /Seasonal comfort/);
+  panel._config.card_configs.Home.hidden_sections = ["seasonal_comfort"];
+  assert.doesNotMatch(panel._groups([item]), /data-group="seasonal_comfort"/);
+});
+
+
+test("seasonal comfort hides integration-disabled entities even with stale states", () => {
+  const {Panel} = setup();
+  const panel = new Panel();
+  panel._hub = "Home";
+  panel._config = {hubs:["Home"], hub_ids:{Home:"hub-a"}, card_configs:{Home:{}}};
+  panel._devices = [{id:"device-a", config_entries:["hub-a"], manufacturer:"Drayton", model:"HubR"}];
+  const entry = {entity_id:"binary_sensor.comfort_ready", platform:"wiser", device_id:"device-a", config_entry_id:"hub-a", translation_key:"summer_comfort_available"};
+  panel._hass = {language:"en-GB", states:{[entry.entity_id]:state(entry.entity_id, "off")}};
+  for (const disabled_by of ["integration", "user"]) {
+    panel._entries = [{...entry, disabled_by}];
+    assert.equal(panel._visibleEntities().length, 0);
+    assert.doesNotMatch(panel._groups(panel._visibleEntities()), /data-group="seasonal_comfort"/);
+  }
+  panel._entries = [entry];
+  assert.match(panel._groups(panel._visibleEntities()), /data-group="seasonal_comfort"/);
 });

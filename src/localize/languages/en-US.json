@@ -23,6 +23,7 @@
   "group.environment": "Environment",
   "group.heating": "Heating & hot water",
   "group.safety": "Safety & status",
+  "group.seasonal_comfort": "Seasonal comfort",
   "group.sensors": "Other sensors",
   "group.system": "System",
   "group.tariffs": "Energy tariffs",

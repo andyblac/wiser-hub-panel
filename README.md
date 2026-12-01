@@ -10,7 +10,7 @@ not register a Lovelace card.
 ## Features
 
 - Automatic per-hub discovery from Home Assistant's entity and device registries
-- Dynamic groups for hub heating, hot water, environment, energy and tariffs,
+- Dynamic groups for hub heating, hot water, seasonal comfort, environment, energy and tariffs,
   controls, actions and diagnostics
 - Immediate controls for switches, lights, covers, buttons, selects and numbers
 - 24-hour charts for available numeric Wiser sensors
@@ -23,6 +23,12 @@ The **Energy tariffs** section groups the hub’s current price, daily average,
 uses registry translation keys, so renamed entities remain grouped correctly.
 The section is hidden when the selected hub has no enabled tariff entities and
 supports the same visibility, ordering and collapse settings as other sections.
+
+The **Seasonal comfort** section groups the hub’s seasonal/summer comfort
+switches, indoor/outdoor discomfort thresholds, comfort status and related
+weather readings. It is hidden when empty and uses the same hub scope,
+visibility, ordering and collapse controls as the other sections. Entities disabled
+by the integration or by the user are excluded, even if old state data remains.
 
 The panel follows Home Assistant’s language, including regional language codes.
 Translations cover Danish, Dutch, English, Finnish, French, German, Hungarian,
