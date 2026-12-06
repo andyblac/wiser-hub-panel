@@ -114,7 +114,7 @@ test("localizes panel labels from Home Assistant's language", () => {
   assert.equal(helpers.languageFor({language:"fr-FR"}), "fr");
   assert.equal(helpers.languageFor({language:"de-DE"}), "de");
   assert.equal(helpers.languageFor({language:"hu-HU"}), "hu");
-  assert.equal(helpers.localize("panel.needs_attention", {language:"en-GB"}), "Needs attention");
+  assert.equal(helpers.localize("panel.needs_attention", {language:"en-GB",localize:()=>"Native attention"}), "Native attention");
   assert.equal(helpers.localize("panel.at_a_glance", {language:"fr"}), "Vue d’ensemble");
   assert.equal(helpers.localize("group.controls", {language:"de"}), "Hub-Steuerung");
   assert.equal(helpers.localize("panel.at_a_glance", {language:"hu"}), "Áttekintés");
@@ -734,7 +734,8 @@ test("adds accessible labels to search and history charts", () => {
     device_class:"temperature",
     friendly_name:"Hub temperature",
   });
-  panel._hass = {states:{[temperature.entity_id]:temperature}};
+  panel._hass = {states:{[temperature.entity_id]:temperature},
+    localize:key=>key === "ui.common.refresh" ? "Native refresh charts" : ""};
   panel._config = {hubs:["Home"], hub_ids:{Home:"hub-a"}};
   panel._hub = "Home";
   panel._entries = [
@@ -747,7 +748,7 @@ test("adds accessible labels to search and history charts", () => {
   assert.match(charts, /role="img"/);
   assert.match(charts, /aria-label="24-hour history for Hub temperature"/);
   assert.ok(charts.indexOf("</summary>") < charts.indexOf('class="refresh"'));
-  assert.match(charts, /class="refresh"[\s\S]*aria-label="Refresh charts"/);
+  assert.match(charts, /class="refresh"[\s\S]*aria-label="Native refresh charts"/);
 
   panel._visibleEntities = () => [];
   panel._summary = () => ({devices:[], disabledDevices:[], rooms:[], enabled:[], disabled:[], offline:[], batteries:[]});
@@ -993,4 +994,46 @@ test("default entity labels reuse HA catalogues in the user's language without r
   assert.equal(entry.original_name,"Estimated boiler output");
   entity.attributes.device_class="signal_strength";
   assert.equal(helpers.entityName(entity,{...entry,translation_key:null},{localize:key=>key==="component.sensor.entity_component.signal_strength.name"?"Force du signal":""}),"Force du signal");
+});
+
+
+test("HA-owned Hub labels have no maintained catalogue copies or English fallback",()=>{
+  const {helpers}=setup();
+  const source=fs.readFileSync(path.join(__dirname,"../src/wiser-hub-panel.js"),"utf8");
+  const block=source.split("const NATIVE_KEYS = {")[1].split("\n  };")[0];
+  const keys=[...block.matchAll(/^\s*"([^"]+)":/gm)].map(match=>match[1]);
+  assert.equal(new Set(keys).size,keys.length);
+  for (const name of fs.readdirSync(path.join(__dirname,"../src/localize/languages"))) {
+    const catalogue=JSON.parse(fs.readFileSync(path.join(__dirname,"../src/localize/languages",name),"utf8"));
+    assert.deepEqual(keys.filter(key=>Object.hasOwn(catalogue,key)),[],name);
+  }
+  for (const key of keys) {
+    assert.equal(helpers.localize(key,{language:"fr",localize:native=>`native:${native}`}).startsWith("native:"),true,key);
+    assert.equal(helpers.localize(key,{language:"fr",localize:native=>native}),"",key);
+  }
+});
+
+test("Hub loads native translations once per language and retries failed loads",async()=>{
+  const {Panel}=setup();
+  const panel=new Panel();panel._renderSoon=()=>{};
+  const calls=[];
+  panel._hass={language:"fr",loadFragmentTranslation:async key=>calls.push(key),
+    loadBackendTranslation:async key=>calls.push(key)};
+  await panel._ensureTranslations();await panel._ensureTranslations();
+  assert.deepEqual(calls,["config","lovelace","entity","entity_component"]);
+  panel._hass={...panel._hass,language:"de"};
+  await panel._ensureTranslations();assert.equal(calls.length,8);
+  panel._hass={...panel._hass,language:"es",loadFragmentTranslation:async()=>{throw Error("Retry");}};
+  await panel._ensureTranslations();assert.equal(panel._translationPromise,undefined);
+  panel._hass={...panel._hass,loadFragmentTranslation:async key=>calls.push(key)};
+  await panel._ensureTranslations();assert.ok(panel._translationPromise);
+});
+
+
+test("attribute-only translation metadata preserves the native device-class name",()=>{
+  const {helpers}=setup();
+  const state={entity_id:"sensor.battery",state:"90",attributes:{device_class:"battery"}};
+  const entry={platform:"wiser",translation_key:"battery",original_name:"Battery",name:null};
+  const hass={localize:key=>key==="component.sensor.entity_component.battery.name"?"Batterie":""};
+  assert.equal(helpers.entityName(state,entry,hass),"Batterie");
 });

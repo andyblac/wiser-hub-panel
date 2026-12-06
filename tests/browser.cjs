@@ -121,6 +121,15 @@ function fixtureData() {
       const hass = {
         language:"en-GB",
         locale:{language:"en-GB"},
+        localize:key=>({
+          "ui.dialogs.more_info_control.details":"Details",
+          "ui.panel.config.devices.download_diagnostics":"Download diagnostics",
+          "ui.panel.config.generic.headers.actions":"Actions",
+          "ui.common.save":"Save",
+          "ui.common.cancel":"Cancel",
+        })[key] || "",
+        loadFragmentTranslation:async()=>{},
+        loadBackendTranslation:async()=>{},
         user:{is_admin:true},
         states,
         formatEntityName:state => state.attributes.friendly_name || state.entity_id,

@@ -15,6 +15,17 @@
   const FLOW_HORIZONTAL_ICON_PATH = "M3 7.45V4.15H7.4V1.49L11.71 5.8L7.4 10.11V7.45H3ZM15.75 12.2H19.05V16.6H21.71L17.4 20.91L13.09 16.6H15.75V12.2Z";
   const FLOW_VERTICAL_ICON_PATH = "M5.45 2.2H8.75V6.6H11.41L7.1 10.91L2.79 6.6H5.45V2.2ZM12.2 18.25V14.95H16.6V12.29L20.91 16.6L16.6 20.91V18.25H12.2Z";
   const NATIVE_KEYS = {
+    "common.not_loaded":"ui.panel.config.integrations.config_entry.state.not_loaded",
+    "common.now":"ui.panel.energy.title.now",
+    "group.actions":"ui.panel.config.generic.headers.actions",
+    "group.diagnostics":"ui.panel.config.analytics.preferences.diagnostics.title",
+    "group.system":"ui.panel.config.dashboard.system.main",
+    "panel.disabled_entities_details":"ui.panel.config.devices.entities.disabled_entities_list",
+    "panel.entity_one":"ui.components.selectors.selector.types.entity",
+    "panel.entity_other":"ui.components.related-items.entity",
+    "panel.last_24_hours":"ui.components.date-range-picker.ranges.now-24h",
+    "panel.needs_attention":"ui.panel.config.integrations.integration_page.attention_entries",
+
     "common.close":"ui.card.cover.close_cover",
     "common.cancel":"ui.common.cancel",
     "common.details":"ui.dialogs.more_info_control.details",
@@ -52,8 +63,8 @@
     const language = languageFor(hass);
     const nativeKey = NATIVE_KEYS[key];
     const native = nativeKey ? hass?.localize?.(nativeKey) : "";
-    const translated = native && native !== nativeKey
-      ? native
+    const translated = nativeKey
+      ? native && native !== nativeKey ? native : ""
       : TRANSLATIONS[language]?.[key] || TRANSLATIONS["en-US"]?.[key] || key;
     return translated.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token));
   }
@@ -86,13 +97,15 @@
     if (entry?.name) return entry.name;
     if (state && Object.hasOwn(entry || {}, "original_name") && entry.platform === "wiser") {
       const domain = state.entity_id.split(".")[0];
-      const key = entry.translation_key
-        ? `component.wiser.entity.${domain}.${entry.translation_key}.name`
-        : ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
-          ? `component.${domain}.entity_component.${state.attributes.device_class}.name`
-          : undefined;
-      const label = key && hass?.localize?.(key);
-      if (typeof label === "string" && label && label !== key && !/\{[^}]+\}/.test(label)) return label;
+      const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
+      const ownLabel = key && hass?.localize?.(key);
+      if (typeof ownLabel === "string" && ownLabel && ownLabel !== key) {
+        if (!/\{[^}]+\}/.test(ownLabel)) return ownLabel;
+      } else if (["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class) {
+        const classKey = `component.${domain}.entity_component.${state.attributes.device_class}.name`;
+        const label = hass?.localize?.(classKey);
+        if (label && label !== classKey) return label;
+      }
     }
     if (state && typeof hass?.formatEntityName === "function") {
       try {
@@ -324,6 +337,7 @@
         this._hass.entities !== value?.entities || this._hass.devices !== value?.devices
       ));
       this._hass = value;
+      this._ensureTranslations();
       let optimisticChanged = false;
       for (const [entityId, pending] of this._optimistic) {
         if (value?.states?.[entityId]?.state === pending.state || Date.now() - pending.at > 5000) {
@@ -336,6 +350,24 @@
         this._discover(true);
       } else if (firstHass && !this._registryLoaded && this._config) this._discover();
       else if (updateAffectsPanel || optimisticChanged) this._renderSoon();
+    }
+
+    _ensureTranslations() {
+      const hass = this._hass;
+      if (!hass) return;
+      const language = hass.locale?.language || hass.language;
+      if (this._translationLanguage === language && this._translationPromise) return this._translationPromise;
+      this._translationLanguage = language;
+      this._translationPromise = Promise.all([
+        ...["config", "lovelace"].map(fragment => hass.loadFragmentTranslation?.(fragment)),
+        hass.loadBackendTranslation?.("entity", ["wiser"]),
+        hass.loadBackendTranslation?.("entity_component", ["sensor", "binary_sensor"]),
+      ]).then(() => {
+        if (this._translationLanguage === language) this._renderSoon();
+      }).catch(() => {
+        if (this._translationLanguage === language) this._translationPromise = undefined;
+      });
+      return this._translationPromise;
     }
 
     connectedCallback() {
