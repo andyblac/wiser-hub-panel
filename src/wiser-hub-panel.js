@@ -81,6 +81,19 @@
     return Math.max(1, Math.min(GROUP_MAX_COLUMNS, fittingColumns));
   }
   function entityName(state, entry, hass) {
+    // Full registry entries distinguish a user's name from the backend default.
+    // Reuse HA's existing Wiser/device-class catalogue for that default only.
+    if (entry?.name) return entry.name;
+    if (state && Object.hasOwn(entry || {}, "original_name") && entry.platform === "wiser") {
+      const domain = state.entity_id.split(".")[0];
+      const key = entry.translation_key
+        ? `component.wiser.entity.${domain}.${entry.translation_key}.name`
+        : ["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class
+          ? `component.${domain}.entity_component.${state.attributes.device_class}.name`
+          : undefined;
+      const label = key && hass?.localize?.(key);
+      if (typeof label === "string" && label && label !== key && !/\{[^}]+\}/.test(label)) return label;
+    }
     if (state && typeof hass?.formatEntityName === "function") {
       try {
         const formatted = hass.formatEntityName(state, {type:"entity"});

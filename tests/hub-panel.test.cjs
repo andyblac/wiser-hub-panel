@@ -982,3 +982,15 @@ test("seasonal comfort hides integration-disabled entities even with stale state
   panel._entries = [entry];
   assert.match(panel._groups(panel._visibleEntities()), /data-group="seasonal_comfort"/);
 });
+
+test("default entity labels reuse HA catalogues in the user's language without renaming entities",()=>{
+  const {helpers}=setup();
+  const entity=state("sensor.boiler",12.5,{friendly_name:"Estimated boiler output"});
+  const entry={entity_id:entity.entity_id,platform:"wiser",translation_key:"estimated_boiler_output",original_name:"Estimated boiler output",name:null};
+  const hass={localize:key=>key==="component.wiser.entity.sensor.estimated_boiler_output.name"?"Puissance estimée de la chaudière":"",formatEntityName:()=>"Estimated boiler output"};
+  assert.equal(helpers.entityName(entity,entry,hass),"Puissance estimée de la chaudière");
+  assert.equal(helpers.entityName(entity,{...entry,name:"My boiler"},hass),"My boiler");
+  assert.equal(entry.original_name,"Estimated boiler output");
+  entity.attributes.device_class="signal_strength";
+  assert.equal(helpers.entityName(entity,{...entry,translation_key:null},{localize:key=>key==="component.sensor.entity_component.signal_strength.name"?"Force du signal":""}),"Force du signal");
+});
