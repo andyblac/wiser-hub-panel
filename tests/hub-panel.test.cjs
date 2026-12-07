@@ -1078,3 +1078,32 @@ test("attribute-only translation metadata preserves the native device-class name
   const hass={localize:key=>key==="component.sensor.entity_component.battery.name"?"Batterie":""};
   assert.equal(helpers.entityName(state,entry,hass),"Batterie");
 });
+
+
+test("dynamic HA entity names never format without their required placeholders", () => {
+  const {helpers} = setup();
+  const entityName = helpers.entityName;
+  for (const [domain, key, template, original] of [
+    ["sensor", "heating_demand_channel", "Demande de chauffage canal {channel}", "Heating demand channel 4"],
+    ["button", "moment", "Moment : {name}", "Moment: Evening"],
+    ["switch", "sensor_interacts_with_room_climate", "{sensor} interagit avec le climat", "Sensor interacts with room climate"],
+  ]) {
+    const translationKey = `component.wiser.entity.${domain}.${key}.name`;
+    const entity = {entity_id:`${domain}.example`, state:"off", attributes:{}};
+    const entry = {platform:"wiser", translation_key:key, original_name:original, name:null};
+    let calls = 0;
+    const hass = {localize: (requested, values) => {
+      if (requested !== translationKey) return "";
+      calls++;
+      return template.replace(/\{(\w+)\}/g, (_, placeholder) => {
+        assert.ok(values && Object.hasOwn(values, placeholder), `Missing ${placeholder} for ${key}`);
+        return values[placeholder];
+      });
+    }};
+    assert.equal(entityName(entity, entry, hass), entry.original_name);
+    assert.equal(calls, 1);
+    entry.name = "My custom name";
+    assert.equal(entityName(entity, entry, hass), "My custom name");
+    assert.equal(calls, 1);
+  }
+});

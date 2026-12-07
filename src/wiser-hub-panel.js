@@ -98,7 +98,11 @@
     if (state && Object.hasOwn(entry || {}, "original_name") && entry.platform === "wiser") {
       const domain = state.entity_id.split(".")[0];
       const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
-      const ownLabel = key && hass?.localize?.(key);
+      // Registry entries omit dynamic-name values. Preserve those tokens so
+      // HA's formatter does not log MISSING_VALUE before we use its backend name.
+      const ownLabel = key && hass?.localize?.(key, {
+        channel:"{channel}", name:"{name}", sensor:"{sensor}",
+      });
       if (typeof ownLabel === "string" && ownLabel && ownLabel !== key) {
         if (!/\{[^}]+\}/.test(ownLabel)) return ownLabel;
       } else if (["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class) {
