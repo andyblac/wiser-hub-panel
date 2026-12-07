@@ -75,7 +75,7 @@ test("normalizes configured section ordering", () => {
   const {helpers} = setup();
   assert.deepEqual(
     Array.from(helpers.orderedGroupKeys(["sensors", "controls", "sensors", "unknown"])),
-    ["sensors", "controls", "actions", "heating", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "diagnostics", "system"],
+    ["sensors", "controls", "actions", "heating", "opentherm", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "diagnostics", "system"],
   );
 });
 
@@ -221,6 +221,47 @@ test("groups dynamically discovered entity types", () => {
   assert.equal(classify("sensor.hub_signal", {device_class:"signal_strength"}), "diagnostics");
   assert.equal(classify("select.heating_mode", {}, {entity_category:"config"}), "controls");
   assert.equal(classify("button.identify"), "actions");
+});
+
+test("groups heating activity and demand by registry identity even after renaming", () => {
+  const {helpers} = setup();
+  const keys = {
+    binary_sensor:["heating_active", "heating_channel_active", "hot_water_circuit_active", "hot_water_active"],
+    sensor:["heating", "heating_channel", "heating_demand", "heating_demand_channel", "hot_water_demand"],
+  };
+  for (const [domain, names] of Object.entries(keys)) {
+    for (const translation_key of names) {
+      const entity_id = `${domain}.renamed_output`;
+      const entry = {entity_id, translation_key, name:"Custom name"};
+      assert.equal(helpers.groupFor(entry, state(entity_id, "unavailable")), "heating");
+    }
+  }
+  assert.equal(helpers.groupFor({entity_id:"binary_sensor.flame", translation_key:"flame_active"}, state("binary_sensor.flame", "on")), "opentherm");
+  assert.equal(helpers.groupFor({entity_id:"binary_sensor.other"}, state("binary_sensor.other", "on", {friendly_name:"Heating active"})), "safety");
+  assert.equal(helpers.groupFor({entity_id:"sensor.other", translation_key:"heating_active"}, state("sensor.other", 1)), "sensors");
+  assert.equal(helpers.localize("group.heating", {language:"en-GB"}), "Heating & Hot water");
+});
+
+test("OpenTherm keeps protocol readings and diagnostics together without moving circuit controls", () => {
+  const {helpers} = setup();
+  for (const [domain, key, attributes, category] of [
+    ["sensor", "boiler_flow_temperature", {device_class:"temperature"}],
+    ["sensor", "ch_return_temperature", {device_class:"temperature"}],
+    ["sensor", "relative_modulation_level", {}],
+    ["sensor", "estimated_boiler_output", {device_class:"power"}],
+    ["sensor", "connection_status", {}, "diagnostic"],
+    ["sensor", "flame_statistics", {device_class:"duration"}],
+    ["binary_sensor", "flame_active", {device_class:"running"}],
+    ["binary_sensor", "central_heating_active", {device_class:"running"}],
+    ["binary_sensor", "boiler_fault", {device_class:"problem"}, "diagnostic"],
+  ]) {
+    const id = `${domain}.renamed`;
+    assert.equal(helpers.groupFor({entity_id:id, translation_key:key, entity_category:category}, state(id, "unavailable", attributes)), "opentherm");
+  }
+  assert.equal(helpers.groupFor({entity_id:"water_heater.opentherm_hot_water"}, state("water_heater.opentherm_hot_water", "Auto")), "heating");
+  assert.equal(helpers.groupFor({entity_id:"binary_sensor.circuit", translation_key:"heating_active"}, state("binary_sensor.circuit", "on")), "heating");
+  assert.equal(helpers.groupFor({entity_id:"sensor.unrelated"}, state("sensor.unrelated", 20, {friendly_name:"OpenTherm reading"})), "sensors");
+  assert.equal(helpers.localize("group.opentherm", {language:"en-GB"}), "OpenTherm");
 });
 
 test("builds bounded chart geometry for live recorder data", () => {
@@ -691,7 +732,7 @@ test("saves visual visibility settings through the shared panel API", async () =
         hidden_sections:["controls"],
         hidden_entities:["sensor.hidden"],
         show_entity_ids:true,
-        section_order:["actions", "controls", "heating", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "sensors", "diagnostics", "system"],
+        section_order:["actions", "controls", "heating", "opentherm", "seasonal_comfort", "environment", "energy", "tariffs", "safety", "sensors", "diagnostics", "system"],
         section_flow:"vertical",
       },
       Workshop:{layout:"compact"},

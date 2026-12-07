@@ -142,6 +142,7 @@
     ["controls", "group.controls", "mdi:tune-variant"],
     ["actions", "group.actions", "mdi:gesture-tap-button"],
     ["heating", "group.heating", "mdi:radiator"],
+    ["opentherm", "group.opentherm", "mdi:water-boiler"],
     ["seasonal_comfort", "group.seasonal_comfort", "mdi:sofa"],
     ["environment", "group.environment", "mdi:home-thermometer-outline"],
     ["energy", "group.energy", "mdi:flash"],
@@ -227,12 +228,40 @@
     respect_summer_comfort:"switch",
     include_in_summer_comfort:"switch",
   };
+  const HEATING_KEYS = {
+    binary_sensor:new Set([
+      "heating_active", "heating_channel_active", "hot_water_circuit_active", "hot_water_active",
+    ]),
+    sensor:new Set([
+      "heating", "heating_channel", "heating_demand", "heating_demand_channel", "hot_water_demand",
+    ]),
+  };
+  const OPENTHERM_KEYS = {
+    sensor:new Set([
+      "boiler_flow_temperature", "boiler_return_temperature", "ch_flow_temperature", "ch_return_temperature",
+      "ch_flow_active_lower_setpoint", "ch_flow_active_upper_setpoint", "ch1_flow_setpoint", "ch2_flow_setpoint",
+      "connection_status", "hw_flow_setpoint", "operating_mode", "tracked_room_id", "room_setpoint", "room_temperature",
+      "ch_pressure_bar", "delta_t", "relative_modulation_level", "minimum_modulation_level", "maximum_capacity_kw",
+      "estimated_boiler_output", "boiler_exhaust_temperature", "hw_temperature", "hw_flow_rate", "slave_status",
+      "flame_statistics", "coprocessor_version", "coprocessor_update_status", "boiler_ch_setpoint",
+      "boiler_ch_setpoint_lower_bound", "boiler_ch_setpoint_upper_bound", "boiler_hw_setpoint",
+      "boiler_hw_setpoint_lower_bound", "boiler_hw_setpoint_upper_bound",
+    ]),
+    binary_sensor:new Set([
+      "ch1_flow_enabled", "ch2_flow_enabled", "hw_enabled", "boiler_fault", "central_heating_active",
+      "central_heating_2_active", "flame_active", "cooling_active", "diagnostic_event",
+      "boiler_ch_max_setpoint_read_write", "boiler_ch_max_setpoint_transfer_enable",
+      "boiler_hw_setpoint_read_write", "boiler_hw_setpoint_transfer_enable",
+    ]),
+  };
 
   function groupFor(entry, state) {
     const domain = domainOf(entry.entity_id);
     const kind = deviceClass(state);
     if (domain === "sensor" && entry.translation_key?.startsWith("energy_tariff_")) return "tariffs";
     if (SEASONAL_COMFORT_DOMAINS[entry.translation_key] === domain) return "seasonal_comfort";
+    if (OPENTHERM_KEYS[domain]?.has(entry.translation_key)) return "opentherm";
+    if (HEATING_KEYS[domain]?.has(entry.translation_key)) return "heating";
     if (domain === "update") return "system";
     if (entry.entity_category === "diagnostic" || DIAGNOSTIC_CLASSES.has(kind)) return "diagnostics";
     if (domain === "climate" || entry.entity_id.includes("hot_water")) return "heating";

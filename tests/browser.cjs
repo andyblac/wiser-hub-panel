@@ -505,7 +505,7 @@ function fixtureData() {
     assert.equal(saved.configs.Home.show_entity_ids, true);
     assert.equal(saved.configs.Home.section_flow, "vertical");
     assert.deepEqual(saved.configs.Home.section_order, [
-      "actions", "controls", "heating", "seasonal_comfort", "environment", "energy", "tariffs",
+      "actions", "controls", "heating", "opentherm", "seasonal_comfort", "environment", "energy", "tariffs",
       "safety", "sensors", "diagnostics", "system",
     ]);
     assert.deepEqual(saved.configs.Workshop, {});
@@ -573,6 +573,26 @@ function fixtureData() {
     assert.equal(await page.evaluate(() => window.moreInfoEntity), "switch.custom_comfort");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({path:"/private/tmp/wiser-hub-seasonal-comfort-mobile.png", fullPage:true});
+    assert.equal(await panel.locator('details[data-group="opentherm"]').count(), 0);
+    await page.evaluate(() => {
+      const panel = window.fixture.panel;
+      const entries = [
+        {entity_id:"sensor.custom_boiler_flow", translation_key:"boiler_flow_temperature"},
+        {entity_id:"binary_sensor.custom_boiler_fault", translation_key:"boiler_fault", entity_category:"diagnostic"},
+      ].map(entry => ({platform:"wiser", config_entry_id:"hub-a", device_id:"device-a", ...entry}));
+      panel._entries.push(...entries);
+      panel.hass = {...panel._hass, states:{...panel._hass.states,
+        "sensor.custom_boiler_flow":{entity_id:"sensor.custom_boiler_flow", state:"45", attributes:{friendly_name:"Custom boiler flow", device_class:"temperature", unit_of_measurement:"°C"}},
+        "binary_sensor.custom_boiler_fault":{entity_id:"binary_sensor.custom_boiler_fault", state:"off", attributes:{friendly_name:"Custom boiler fault", device_class:"problem"}},
+      }};
+    });
+    const opentherm = panel.locator('details[data-group="opentherm"]');
+    await opentherm.waitFor();
+    assert.equal(await opentherm.locator('summary strong').innerText(), "OpenTherm");
+    assert.equal(await opentherm.locator('.entity-row').count(), 2);
+    assert.match(await opentherm.innerText(), /Custom boiler flow/);
+    assert.equal(await panel.locator('details[data-group="diagnostics"] [data-entity="binary_sensor.custom_boiler_fault"]').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -4,6 +4,7 @@
   "group.controls": "Hub-Steuerung",
   "group.environment": "Umgebung",
   "group.heating": "Heizung und Warmwasser",
+  "group.opentherm": "OpenTherm",
   "group.safety": "Sicherheit und Status",
   "group.seasonal_comfort": "Saisonaler Komfort",
   "group.tariffs": "Energietarife",
