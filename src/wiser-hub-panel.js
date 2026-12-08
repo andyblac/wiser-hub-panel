@@ -2685,5 +2685,5 @@
     localize,
     orderedGroupKeys,
   };
-  console.info(`%c WISER HUB PANEL %c ${VERSION} `, "color:#39d353;font-weight:bold;background:#101214", "color:white;background:#555");
+  console.info(`%c WISER-HUB-PANEL %c ${VERSION} `, "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;", "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;");
 })();

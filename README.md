@@ -43,3 +43,16 @@ npm run build:dev
 ```
 
 The generated release asset is `dist/wiser-hub-panel.js`.
+
+## Build commands
+
+Run from this repository with Node dependencies already installed:
+
+```sh
+node scripts/build.mjs --dev
+node scripts/build.mjs --release
+```
+
+These commands are shared by all Wiser cards and panels. The dev command advances
+the development version; the release command prepares its final release version.
+The existing `npm run build:dev` and `npm run build:release` aliases also work.
