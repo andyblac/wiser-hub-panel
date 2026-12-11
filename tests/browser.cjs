@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const {tmpdir} = require("node:os");
 const {chromium} = require("playwright");
 
 const root = path.resolve(__dirname, "..");
@@ -572,7 +573,7 @@ function fixtureData() {
     await seasonalComfort.locator('[data-action="more"][data-entity="switch.custom_comfort"]').first().click();
     assert.equal(await page.evaluate(() => window.moreInfoEntity), "switch.custom_comfort");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await page.screenshot({path:"/private/tmp/wiser-hub-seasonal-comfort-mobile.png", fullPage:true});
+    await page.screenshot({path:path.join(tmpdir(), "wiser-hub-seasonal-comfort-mobile.png"), fullPage:true});
     assert.equal(await panel.locator('details[data-group="opentherm"]').count(), 0);
     await page.evaluate(() => {
       const panel = window.fixture.panel;
