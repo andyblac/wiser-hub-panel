@@ -1121,3 +1121,67 @@ test('history samples retain precision for native entity formatting in every lan
     assert.equal(entity.state,'12.3456');
   }
 });
+
+test('summary counts use HA formatting in every language without changing plural selection',()=>{
+  const {Panel,helpers}=setup();
+  const languages=fs.readdirSync(path.join(__dirname,'../src/localize/languages'))
+    .filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5));
+  for(const language of languages){
+    for(const numberFormat of ['language','decimal_comma','decimal_dot','space_comma','none']){
+      const locale={language,number_format:numberFormat};
+      const calls=[];
+      const panel=new Panel();
+      const format=count=>numberFormat==='none'?String(count):new Intl.NumberFormat(
+        {decimal_comma:'de',decimal_dot:'en-US',space_comma:'fr'}[numberFormat]||language,
+      ).format(count);
+      panel._hass={locale,formatEntityAttributeValue:(source,key,value)=>{
+        assert.equal(key,'count');
+        assert.equal(source.attributes.count,value);
+        assert.equal(source.state,String(value));
+        assert.equal(typeof value,'number');
+        calls.push(value);
+        return `native:${format(value)}`;
+      }};
+      for(const count of [0,1,2,1000]){
+        assert.equal(panel._formatCount(count),`native:${format(count)}`);
+        for(const prefix of ['panel.low_battery','panel.disabled_device','panel.disabled_entity']){
+          // Use a formatter-free catalogue lookup to check plural choice independently.
+          const form=new Intl.PluralRules(language).select(count)==='one'?'one':'other';
+          const template=helpers.localize(`${prefix}_${form}`,{locale},{count:'{count}'});
+          assert.equal(panel._plural(prefix,count),template.replace('{count}',`native:${format(count)}`));
+        }
+        for(const key of ['panel.unavailable_count','panel.hub_entities_shown']){
+          const template=helpers.localize(key,{locale},{count:'{count}'});
+          assert.equal(panel._t(key,{count}),template.replace('{count}',`native:${format(count)}`));
+        }
+      }
+      const before=calls.length;
+      assert.equal(panel._t('panel.generation',{generation:'1000'}),helpers.localize('panel.generation',{locale},{generation:'1000'}));
+      assert.equal(calls.length,before);
+      delete panel._hass.formatEntityAttributeValue;
+      assert.equal(panel._formatCount(1000),'1000');
+    }
+  }
+});
+
+test('summary tiles and alerts render native counts including zero',()=>{
+  const {Panel}=setup();
+  const panel=new Panel();
+  panel._hass={states:{},formatEntityAttributeValue:(_state,key,value)=>`native:${value}`};
+  panel._config={hubs:['Home']};panel._hub='Home';panel._loading=false;
+  const summary={devices:new Array(1002),disabledDevices:new Array(2),rooms:new Array(1000),enabled:new Array(1000),disabled:new Array(2),offline:new Array(1000),batteries:new Array(2)};
+  panel._summary=()=>summary;
+  panel._visibleEntities=()=>new Array(1000);
+  panel._hubDevice=()=>null;panel._groups=()=>'';panel._charts=()=>'';
+  panel._hydrateNativeEntityElements=()=>{};
+  panel._render();
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1000 / native:2</strong>'));
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1000</strong>'));
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1002</strong>'));
+  assert.ok(panel.shadowRoot.innerHTML.includes(panel._t('panel.hub_entities_shown',{count:1000})));
+  summary.disabledDevices=[];summary.disabled=[];summary.offline=[];summary.batteries=[];
+  panel._render();
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1002 / native:0</strong>'));
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1000 / native:0</strong>'));
+  assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:0</strong>'));
+});

@@ -76,6 +76,12 @@
     return LANGUAGE_KEYS.get(language) || LANGUAGE_KEYS.get(base === "no" ? "nb" : base) || "en-US";
   }
 
+  function formatCount(count, hass) {
+    // Panel totals have no backing entity; HA owns their numeric display format.
+    const display = {entity_id:"sensor.wiser_hub_summary", state:String(count), attributes:{count}};
+    return hass?.formatEntityAttributeValue?.(display, "count", count) ?? String(count);
+  }
+
   function localize(key, hass, values = {}) {
     const language = languageFor(hass);
     const nativeKey = NATIVE_KEYS[key];
@@ -83,7 +89,10 @@
     const translated = nativeKey
       ? native && native !== nativeKey ? native : ""
       : TRANSLATIONS[language]?.[key] || TRANSLATIONS["en-US"]?.[key] || key;
-    return translated.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token));
+    return translated.replace(/\{(\w+)\}/g, (token, name) => {
+      const value = values[name];
+      return name === "count" && typeof value === "number" ? formatCount(value, hass) : String(value ?? token);
+    });
   }
 
   function pluralKey(prefix, count, hass) {
@@ -456,6 +465,7 @@
         || previous.localize !== next.localize
         || previous.formatEntityName !== next.formatEntityName
         || previous.formatEntityState !== next.formatEntityState
+        || previous.formatEntityAttributeValue !== next.formatEntityAttributeValue
         || previous.entities !== next.entities
         || previous.devices !== next.devices
         || previous.areas !== next.areas
@@ -783,6 +793,10 @@
 
     _t(key, values = {}) {
       return localize(key, this._hass, values);
+    }
+
+    _formatCount(count) {
+      return formatCount(count, this._hass);
     }
 
     _plural(prefix, count) {
@@ -2460,12 +2474,12 @@
             aria-label="${esc(this._t(this._disabledDevicesOpen ? "panel.hide_disabled_devices" : "panel.show_disabled_devices"))}"
           >
             <span class="metric-title">${this._t(pluralKey("panel.device", summary.devices.length, this._hass))}</span>
-            <strong>${summary.devices.length - summary.disabledDevices.length} / ${summary.disabledDevices.length}</strong>
+            <strong>${this._formatCount(summary.devices.length - summary.disabledDevices.length)} / ${this._formatCount(summary.disabledDevices.length)}</strong>
             <span class="metric-detail">${this._t("panel.enabled_disabled")}</span>
           </button>`
         : `<div class="metric device-metric">
             <span class="metric-title">${this._t(pluralKey("panel.device", summary.devices.length, this._hass))}</span>
-            <strong>${summary.devices.length} / 0</strong>
+            <strong>${this._formatCount(summary.devices.length)} / ${this._formatCount(0)}</strong>
             <span class="metric-detail">${this._t("panel.enabled_disabled")}</span>
           </div>`;
       const entityMetric = summary.disabled.length
@@ -2478,12 +2492,12 @@
             aria-label="${esc(this._t(this._disabledEntitiesOpen ? "panel.hide_disabled_entities" : "panel.show_disabled_entities"))}"
           >
             <span class="metric-title">${this._t("panel.entities")}</span>
-            <strong>${summary.enabled.length} / ${summary.disabled.length}</strong>
+            <strong>${this._formatCount(summary.enabled.length)} / ${this._formatCount(summary.disabled.length)}</strong>
             <span class="metric-detail">${this._t("panel.enabled_disabled")}</span>
           </button>`
         : `<div class="metric">
             <span class="metric-title">${this._t("panel.entities")}</span>
-            <strong>${summary.enabled.length} / 0</strong>
+            <strong>${this._formatCount(summary.enabled.length)} / ${this._formatCount(0)}</strong>
             <span class="metric-detail">${this._t("panel.enabled_disabled")}</span>
           </div>`;
       const attentionMetric = alertCount
@@ -2496,11 +2510,11 @@
             aria-label="${esc(this._t(this._attentionOpen ? "panel.hide_attention" : "panel.show_attention"))}"
           >
             <span class="metric-title">${this._t("panel.needs_attention")}</span>
-            <strong>${alertCount}</strong>
+            <strong>${this._formatCount(alertCount)}</strong>
           </button>`
         : `<div class="metric">
             <span class="metric-title">${this._t("panel.needs_attention")}</span>
-            <strong>${alertCount}</strong>
+            <strong>${this._formatCount(alertCount)}</strong>
           </div>`;
       const content = this._loading
         ? `<p class="message">${this._t("panel.discovering_entities")}</p>`
@@ -2527,7 +2541,7 @@
           <div class="metrics">
             <div class="metric">
               <span class="metric-title">${this._t(pluralKey("panel.room", summary.rooms.length, this._hass))}</span>
-              <strong>${summary.rooms.length}</strong>
+              <strong>${this._formatCount(summary.rooms.length)}</strong>
             </div>
             ${deviceMetric}
             ${entityMetric}
