@@ -37,7 +37,7 @@
     "group.actions":"ui.panel.config.generic.headers.actions",
     "group.diagnostics":"ui.panel.config.analytics.preferences.diagnostics.title",
     "group.system":"ui.panel.config.dashboard.system.main",
-    "panel.disabled_entities_details":"ui.panel.config.devices.entities.disabled_entities_list",
+    "panel.disabled_entities_details":"ui.panel.config.devices.entities.disabled_entities",
     "panel.entity_one":"ui.components.selectors.selector.types.entity",
     "panel.entity_other":"ui.components.related-items.entity",
     "panel.last_24_hours":"ui.components.date-range-picker.ranges.now-24h",
@@ -46,7 +46,7 @@
     "common.close":"ui.card.cover.close_cover",
     "common.cancel":"ui.common.cancel",
     "common.details":"ui.dialogs.more_info_control.details",
-    "common.loading":"ui.init.loading",
+    "common.loading":"ui.common.loading",
     "common.open":"ui.card.cover.open_cover",
     "common.refresh":"ui.common.refresh",
     "common.retry":"ui.panel.app.retry",
@@ -85,7 +85,7 @@
   function localize(key, hass, values = {}) {
     const language = languageFor(hass);
     const nativeKey = NATIVE_KEYS[key];
-    const native = nativeKey ? hass?.localize?.(nativeKey) : "";
+    const native = nativeKey ? hass?.localize?.(nativeKey, values) : "";
     const translated = nativeKey
       ? native && native !== nativeKey ? native : ""
       : TRANSLATIONS[language]?.[key] || TRANSLATIONS["en-US"]?.[key] || key;
@@ -2454,7 +2454,7 @@
             class="alerts"
             role="region"
             tabindex="-1"
-            aria-label="${esc(this._t("panel.disabled_entities_details"))}"
+            aria-label="${esc(this._t("panel.disabled_entities_details", {count:summary.disabled.length}))}"
             ${this._disabledEntitiesOpen ? "" : "hidden"}
           ><div class="alert-card">
             <ha-icon icon="mdi:cancel"></ha-icon>

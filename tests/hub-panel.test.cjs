@@ -124,7 +124,7 @@ test("localizes panel labels from Home Assistant's language", () => {
     "common.close":"ui.card.cover.close_cover",
     "common.cancel":"ui.common.cancel",
     "common.details":"ui.dialogs.more_info_control.details",
-    "common.loading":"ui.init.loading",
+    "common.loading":"ui.common.loading",
     "common.open":"ui.card.cover.open_cover",
     "common.refresh":"ui.common.refresh",
     "common.retry":"ui.panel.app.retry",
@@ -1184,4 +1184,21 @@ test('summary tiles and alerts render native counts including zero',()=>{
   assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1002 / native:0</strong>'));
   assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:1000 / native:0</strong>'));
   assert.ok(panel.shadowRoot.innerHTML.includes('<strong>native:0</strong>'));
+});
+
+test('loading and disabled-entity details use native HA 2026.7 labels with numeric placeholders in every language',()=>{
+  const {helpers}=setup();
+  const languages=fs.readdirSync(path.join(__dirname,'../src/localize/languages')).filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5));
+  for(const language of languages){
+    const hass={locale:{language},localize:(key,values)=>{
+      if(key==='ui.common.loading')return `${language}: native loading`;
+      assert.equal(key,'ui.panel.config.devices.entities.disabled_entities');
+      assert.equal(typeof values.count,'number');
+      return `${language}: native disabled ${values.count}`;
+    }};
+    assert.equal(helpers.localize('common.loading',hass),`${language}: native loading`);
+    for(const count of [0,1,2,1000]){
+      assert.equal(helpers.localize('panel.disabled_entities_details',hass,{count}),`${language}: native disabled ${count}`);
+    }
+  }
 });
