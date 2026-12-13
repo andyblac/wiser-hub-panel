@@ -765,7 +765,8 @@
 
     _formatHistoryValue(state, value) {
       if (!Number.isFinite(value)) return "";
-      const historicalState = {...state, state:String(Number(value.toFixed(2)))};
+      // Preserve the sample precision; HA applies the entity registry display settings.
+      const historicalState = {...state, state:String(value)};
       try {
         const formatted = this._hass.formatEntityState?.(historicalState);
         if (formatted) return formatted;

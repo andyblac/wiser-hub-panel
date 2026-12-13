@@ -193,7 +193,7 @@ test("uses Home Assistant's native entity name and state formatters", () => {
   const panel = new Panel();
   panel._hass = {...hass, states:{[entity.entity_id]:entity}};
   assert.equal(panel._formatState(entity), "Native 12.5");
-  assert.equal(panel._formatHistoryValue(entity, 10.126), "Native 10.13");
+  assert.equal(panel._formatHistoryValue(entity, 10.126), "Native 10.126");
 
   const icon = {dataset:{stateIcon:entity.entity_id}};
   const display = {dataset:{stateDisplay:entity.entity_id}};
@@ -1105,5 +1105,19 @@ test("dynamic HA entity names never format without their required placeholders",
     entry.name = "My custom name";
     assert.equal(entityName(entity, entry, hass), "My custom name");
     assert.equal(calls, 1);
+  }
+});
+
+test('history samples retain precision for native entity formatting in every language',()=>{
+  const {Panel}=setup();
+  const entity=state('sensor.reading',12.3456,{device_class:'power',unit_of_measurement:'W'});
+  for(const language of ['da','de','en-GB','en-US','es','fi','fr','hu','nb','nl','pt','sv']){
+    const panel=new Panel();
+    panel._hass={locale:{language},formatEntityState:sample=>{
+      assert.equal(sample.entity_id,entity.entity_id);assert.equal(sample.attributes,entity.attributes);
+      assert.equal(sample.state,'10.123456');return `${language}: native precision`;
+    }};
+    assert.equal(panel._formatHistoryValue(entity,10.123456),`${language}: native precision`);
+    assert.equal(entity.state,'12.3456');
   }
 });
