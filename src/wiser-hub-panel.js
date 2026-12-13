@@ -1,5 +1,22 @@
 /* Dynamic Wiser hub overview panel. */
 (() => {
+
+  // HA supplies translated UI errors; keep the original English diagnostic for logs.
+  const errorMessage = async (hass, error, service, fallback = "") => {
+    console.error("Wiser request failed", service, error?.cause || error);
+    if (error?.translation_domain && error?.translation_key) {
+      try {
+        const loaded = await hass?.loadBackendTranslation?.("exceptions", [error.translation_domain]);
+        const key = `component.${error.translation_domain}.exceptions.${error.translation_key}.message`;
+        const value = (typeof loaded === "function" ? loaded : hass?.localize)?.(key, error.translation_placeholders || {});
+        if (value && value !== key) return value;
+      } catch (_error) { /* Preserve raw diagnostics if translation loading fails. */ }
+    }
+    const key = "ui.notification_toast.action_failed";
+    const value = hass?.localize?.(key, {service});
+    return error?.message || fallback || (value && value !== key ? value : String(error));
+  };
+
   const VERSION = "__WISER_HUB_PANEL_VERSION__";
   const TRANSLATIONS = __WISER_HUB_TRANSLATIONS__;
   const LANGUAGE_KEYS = new Map(Object.keys(TRANSLATIONS).map(language => [language.toLowerCase(), language]));
@@ -469,8 +486,10 @@
         this._loadHistory();
       } catch (error) {
         if (generation !== this._discoveryGeneration) return;
+        const message = await errorMessage(this._hass, error, "config/entity_registry/list");
+        if (generation !== this._discoveryGeneration) return;
         this._loading = false;
-        this._error = this._t("panel.discovery_error", {error:error.message || error});
+        this._error = this._t("panel.discovery_error", {error:message});
       } finally {
         if (generation === this._discoveryGeneration) this._discovering = false;
         this._renderSoon();
@@ -654,7 +673,7 @@
         link.remove?.();
         this._clearError();
       } catch (error) {
-        this._error = this._t("panel.diagnostics_error", {error:error.message || error});
+        this._error = this._t("panel.diagnostics_error", {error:await errorMessage(this._hass, error, `auth/sign_path`)});
       } finally {
         this._diagnosticsBusy = false;
         this._renderSoon();
@@ -897,7 +916,7 @@
         this._closeEditor();
         this._loadHistory();
       } catch (error) {
-        this._editorError = this._t("panel.settings_save_error", {error:error.message || error});
+        this._editorError = this._t("panel.settings_save_error", {error:await errorMessage(this._hass, error, `wiser/panel/configure`)});
       } finally {
         this._savingSettings = false;
         this._updateEditorState();
@@ -2588,7 +2607,7 @@
           this._clearError();
         } catch (error) {
           if (optimistic) this._optimistic.delete(entityId);
-          this._error = this._t("panel.control_error", {error:error.message || error});
+          this._error = this._t("panel.control_error", {error:await errorMessage(this._hass, error, `${target.dataset.domain}.${target.dataset.service}`)});
           this._renderSoon();
         } finally {
           this._busy.delete(entityId);
@@ -2662,7 +2681,7 @@
         }
       } catch (error) {
         this._optimistic.delete(entityId);
-        this._error = this._t("panel.update_error", {error:error.message || error});
+        this._error = this._t("panel.update_error", {error:await errorMessage(this._hass, error, `${target.dataset.domain}.${target.dataset.action === "select" ? "select_option" : "set_value"}`)});
         this._renderSoon();
       } finally {
         this._busy.delete(entityId);
