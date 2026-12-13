@@ -65,6 +65,30 @@
     "panel.unavailable":"state.default.unavailable",
   };
 
+  const nativeTranslations = new WeakMap();
+  const translationLanguage = hass => hass?.locale?.language || hass?.language || "en-US";
+  const translationContext = hass => hass?.connection || hass;
+
+  function rememberTranslations(hass, results) {
+    const context = translationContext(hass);
+    let languages = nativeTranslations.get(context);
+    if (!languages) nativeTranslations.set(context, languages = new Map());
+    languages.set(translationLanguage(hass), results.filter(value => typeof value === "function"));
+  }
+
+  function nativeText(hass, key, ...args) {
+    const direct = hass?.localize?.(key, ...args);
+    if (direct && direct !== key) return direct;
+    if (!hass) return undefined;
+    // Keep returned localizers until HA publishes its refreshed context.
+    const loaded = nativeTranslations.get(translationContext(hass))?.get(translationLanguage(hass)) || [];
+    for (const localize of loaded) {
+      const value = localize(key, ...args);
+      if (value && value !== key) return value;
+    }
+    return undefined;
+  }
+
   function languageFor(hass) {
     const language = (
       hass?.locale?.language
@@ -85,7 +109,7 @@
   function localize(key, hass, values = {}) {
     const language = languageFor(hass);
     const nativeKey = NATIVE_KEYS[key];
-    const native = nativeKey ? hass?.localize?.(nativeKey, values) : "";
+    const native = nativeKey ? nativeText(hass, nativeKey, values) : "";
     const translated = nativeKey
       ? native && native !== nativeKey ? native : ""
       : TRANSLATIONS[language]?.[key] || TRANSLATIONS["en-US"]?.[key] || key;
@@ -126,14 +150,14 @@
       const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
       // Registry entries omit dynamic-name values. Preserve those tokens so
       // HA's formatter does not log MISSING_VALUE before we use its backend name.
-      const ownLabel = key && hass?.localize?.(key, {
+      const ownLabel = key && nativeText(hass, key, {
         channel:"{channel}", name:"{name}", sensor:"{sensor}",
       });
       if (typeof ownLabel === "string" && ownLabel && ownLabel !== key) {
         if (!/\{[^}]+\}/.test(ownLabel)) return ownLabel;
       } else if (["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class) {
         const classKey = `component.${domain}.entity_component.${state.attributes.device_class}.name`;
-        const label = hass?.localize?.(classKey);
+        const label = nativeText(hass, classKey);
         if (label && label !== classKey) return label;
       }
     }
@@ -413,18 +437,26 @@
 
     _ensureTranslations() {
       const hass = this._hass;
-      if (!hass) return;
-      const language = hass.locale?.language || hass.language;
-      if (this._translationLanguage === language && this._translationPromise) return this._translationPromise;
+      if (!hass || (!hass.loadFragmentTranslation && !hass.loadBackendTranslation)) return;
+      const language = translationLanguage(hass);
+      const context = translationContext(hass);
+      if (this._translationLanguage === language && this._translationConnection === context
+        && this._translationPromise) return this._translationPromise;
       this._translationLanguage = language;
+      this._translationConnection = context;
+      const request = {};
+      this._translationRequest = request;
       this._translationPromise = Promise.all([
         ...["config", "lovelace"].map(fragment => hass.loadFragmentTranslation?.(fragment)),
         hass.loadBackendTranslation?.("entity", ["wiser"]),
         hass.loadBackendTranslation?.("entity_component", ["sensor", "binary_sensor"]),
-      ]).then(() => {
-        if (this._translationLanguage === language) this._renderSoon();
-      }).catch(() => {
-        if (this._translationLanguage === language) this._translationPromise = undefined;
+      ]).then(results => {
+        if (this._translationRequest !== request) return;
+        rememberTranslations(hass, results);
+        this._renderSoon();
+      }).catch(error => {
+        if (this._translationRequest === request) this._translationPromise = undefined;
+        console.error("Unable to load Home Assistant hub translations", error);
       });
       return this._translationPromise;
     }

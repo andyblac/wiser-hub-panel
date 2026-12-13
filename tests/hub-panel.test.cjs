@@ -1202,3 +1202,47 @@ test('loading and disabled-entity details use native HA 2026.7 labels with numer
     }
   }
 });
+
+
+test("cold Hub labels and entity names use returned native localizers in every language and connection",async()=>{
+  const {Panel,helpers}=setup();
+  const languages=fs.readdirSync(path.join(__dirname,"../src/localize/languages")).filter(name=>name.endsWith('.json')).map(name=>name.slice(0,-5));
+  for(const language of languages){
+    const panel=new Panel();panel._renderSoon=()=>{};
+    let loads=0;
+    const key='ui.panel.config.devices.entities.sensor';
+    const names={ [key]:`${language}: sensors`, 'component.sensor.entity_component.power.name':`${language}: power` };
+    const native=(key,values)=>key==='ui.panel.config.devices.entities.disabled_entities'?`${language}: disabled ${values.count}`:names[key];
+    panel._hass={connection:{},locale:{language},localize:()=>'',
+      loadFragmentTranslation:async fragment=>{loads++;return key=>key.startsWith('ui.')?native(key):undefined;},
+      loadBackendTranslation:async()=>{loads++;return key=>key.startsWith('component.')?native(key):undefined;},
+    };
+    // ICU values must reach HA intact, including numeric zero.
+    panel._hass.loadFragmentTranslation=async()=>{loads++;return native;};
+    assert.equal(panel._t('group.sensors'),'');
+    await panel._ensureTranslations();
+    assert.equal(panel._t('group.sensors'),`${language}: sensors`);
+    assert.equal(panel._t('panel.disabled_entities_details',{count:0}),`${language}: disabled 0`);
+    assert.equal(helpers.entityName(state('sensor.power',1,{device_class:'power'}),{platform:'wiser',original_name:'Power'},panel._hass),`${language}: power`);
+    panel._hass={...panel._hass,states:{}};
+    assert.equal(panel._t('group.sensors'),`${language}: sensors`);
+    await panel._ensureTranslations();assert.equal(loads,4);
+    panel._hass={...panel._hass,connection:{}};
+    assert.equal(panel._t('group.sensors'),'');
+    await panel._ensureTranslations();assert.equal(loads,8);
+    assert.equal(panel._t('group.sensors'),`${language}: sensors`);
+  }
+});
+
+test("late Hub failures cannot clear a newer connection's translation cache",async()=>{
+  const {Panel}=setup();const panel=new Panel();panel._renderSoon=()=>{};
+  let failOld;
+  panel._hass={connection:{},locale:{language:'fr'},localize:()=>'',loadFragmentTranslation:()=>new Promise((resolve,reject)=>{failOld=reject;})};
+  const old=panel._ensureTranslations();
+  // A rejected fragment must not invalidate the newer connection.
+  failOld(new Error('English old connection diagnostic'));
+  panel._hass={connection:{},locale:{language:'fr'},localize:()=>'',loadFragmentTranslation:async()=>()=> 'FR new connection'};
+  const current=panel._ensureTranslations();await current;await old;
+  assert.equal(panel._translationPromise,current);
+  assert.equal(panel._t('group.sensors'),'FR new connection');
+});
