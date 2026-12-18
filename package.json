@@ -1,6 +1,6 @@
 {
   "name": "wiser-hub-panel",
-  "version": "0.7.3-beta.2-dev.9",
+  "version": "0.7.3-beta.2",
   "private": true,
   "description": "Dynamic Wiser hub overview panel for Home Assistant",
   "license": "MIT",
