@@ -1,11 +1,11 @@
 # Wiser Hub Panel
 
-A panel-only frontend for the Wiser Home Assistant integration. It discovers
+A Home Assistant sidebar panel bundled with [Wiser Home](https://github.com/asantaga/wiserHomeAssistantPlatform). It discovers
 the entities and devices exposed by each configured Wiser hub and presents
 them as an overview, live controls, diagnostics and recent history charts.
 
-The panel is installed and updated through the Wiser frontend registry. It does
-not register a Lovelace card.
+Install or update the Wiser Home integration, then open the Hub view from the
+Wiser sidebar.
 
 ## Features
 
@@ -17,6 +17,10 @@ not register a Lovelace card.
 - Availability, low-battery, disabled-device and disabled-entity summaries
 - Administrator visual editor for per-hub section and entity visibility
 - Responsive layouts for desktop and mobile
+
+The **Heating** group includes supported heating-channel activity and demand
+entities. On OpenTherm systems, the panel groups available boiler readings and
+diagnostics separately.
 
 The **Energy tariffs** section groups the hub’s current price, daily average,
 ×100 price sensors, current-day interval count and forecast interval count. It
@@ -37,7 +41,11 @@ continue to use HA’s own translations. All catalogue files are bundled automat
 
 ## Development
 
+Use Node.js 22 or newer and install Chromium for the browser tests.
+
 ```bash
+npm ci
+npx playwright install chromium
 npm test
 npm run build:dev
 ```
