@@ -1,25 +1,39 @@
 /* Dynamic Wiser hub overview panel. */
 (() => {
-
   // HA supplies translated UI errors; keep the original English diagnostic for logs.
   const errorMessage = async (hass, error, service, fallback = "") => {
     console.error("Wiser request failed", service, error?.cause || error);
     if (error?.translation_domain && error?.translation_key) {
       try {
-        const loaded = await hass?.loadBackendTranslation?.("exceptions", [error.translation_domain]);
+        const loaded = await hass?.loadBackendTranslation?.("exceptions", [
+          error.translation_domain,
+        ]);
         const key = `component.${error.translation_domain}.exceptions.${error.translation_key}.message`;
-        const value = (typeof loaded === "function" ? loaded : hass?.localize)?.(key, error.translation_placeholders || {});
+        const value = (
+          typeof loaded === "function" ? loaded : hass?.localize
+        )?.(key, error.translation_placeholders || {});
         if (value && value !== key) return value;
-      } catch (_error) { /* Preserve raw diagnostics if translation loading fails. */ }
+      } catch (_error) {
+        /* Preserve raw diagnostics if translation loading fails. */
+      }
     }
     const key = "ui.notification_toast.action_failed";
-    const value = hass?.localize?.(key, {service});
-    return error?.message || fallback || (value && value !== key ? value : String(error));
+    const value = hass?.localize?.(key, { service });
+    return (
+      error?.message ||
+      fallback ||
+      (value && value !== key ? value : String(error))
+    );
   };
 
   const VERSION = "__WISER_HUB_PANEL_VERSION__";
   const TRANSLATIONS = __WISER_HUB_TRANSLATIONS__;
-  const LANGUAGE_KEYS = new Map(Object.keys(TRANSLATIONS).map(language => [language.toLowerCase(), language]));
+  const LANGUAGE_KEYS = new Map(
+    Object.keys(TRANSLATIONS).map((language) => [
+      language.toLowerCase(),
+      language,
+    ]),
+  );
   const pluralFormatters = new Map();
   const relativeTimeFormatters = new Map();
   const numberFormatters = new Map();
@@ -29,51 +43,62 @@
   const GROUP_MAX_COLUMNS = 4;
   const PAGE_MAX_WIDTH = 2400;
   const PAGE_MAX_HORIZONTAL_PADDING = 80;
-  const FLOW_HORIZONTAL_ICON_PATH = "M3 7.45V4.15H7.4V1.49L11.71 5.8L7.4 10.11V7.45H3ZM15.75 12.2H19.05V16.6H21.71L17.4 20.91L13.09 16.6H15.75V12.2Z";
-  const FLOW_VERTICAL_ICON_PATH = "M5.45 2.2H8.75V6.6H11.41L7.1 10.91L2.79 6.6H5.45V2.2ZM12.2 18.25V14.95H16.6V12.29L20.91 16.6L16.6 20.91V18.25H12.2Z";
+  const FLOW_HORIZONTAL_ICON_PATH =
+    "M3 7.45V4.15H7.4V1.49L11.71 5.8L7.4 10.11V7.45H3ZM15.75 12.2H19.05V16.6H21.71L17.4 20.91L13.09 16.6H15.75V12.2Z";
+  const FLOW_VERTICAL_ICON_PATH =
+    "M5.45 2.2H8.75V6.6H11.41L7.1 10.91L2.79 6.6H5.45V2.2ZM12.2 18.25V14.95H16.6V12.29L20.91 16.6L16.6 20.91V18.25H12.2Z";
   const NATIVE_KEYS = {
-    "common.not_loaded":"ui.panel.config.integrations.config_entry.state.not_loaded",
-    "common.now":"ui.panel.energy.title.now",
-    "group.actions":"ui.panel.config.generic.headers.actions",
-    "group.diagnostics":"ui.panel.config.analytics.preferences.diagnostics.title",
-    "group.system":"ui.panel.config.dashboard.system.main",
-    "panel.disabled_entities_details":"ui.panel.config.devices.entities.disabled_entities",
-    "panel.entity_one":"ui.components.selectors.selector.types.entity",
-    "panel.entity_other":"ui.components.related-items.entity",
-    "panel.last_24_hours":"ui.components.date-range-picker.ranges.now-24h",
-    "panel.needs_attention":"ui.panel.config.integrations.integration_page.attention_entries",
+    "common.not_loaded":
+      "ui.panel.config.integrations.config_entry.state.not_loaded",
+    "common.now": "ui.panel.energy.title.now",
+    "group.actions": "ui.panel.config.generic.headers.actions",
+    "group.diagnostics":
+      "ui.panel.config.analytics.preferences.diagnostics.title",
+    "group.system": "ui.panel.config.dashboard.system.main",
+    "panel.disabled_entities_details":
+      "ui.panel.config.devices.entities.disabled_entities",
+    "panel.entity_one": "ui.components.selectors.selector.types.entity",
+    "panel.entity_other": "ui.components.related-items.entity",
+    "panel.last_24_hours": "ui.components.date-range-picker.ranges.now-24h",
+    "panel.needs_attention":
+      "ui.panel.config.integrations.integration_page.attention_entries",
 
-    "common.close":"ui.card.cover.close_cover",
-    "common.cancel":"ui.common.cancel",
-    "common.details":"ui.dialogs.more_info_control.details",
-    "common.loading":"ui.common.loading",
-    "common.open":"ui.card.cover.open_cover",
-    "common.refresh":"ui.common.refresh",
-    "common.retry":"ui.panel.app.retry",
-    "common.run":"ui.card.service.run",
-    "common.save":"ui.common.save",
-    "common.stop":"ui.card.cover.stop_cover",
-    "common.turn_off":"ui.card.common.turn_off",
-    "common.turn_on":"ui.card.common.turn_on",
-    "group.energy":"panel.energy",
-    "group.sensors":"ui.panel.config.devices.entities.sensor",
-    "panel.device_one":"ui.panel.config.devices.type.device_heading",
-    "panel.device_other":"ui.panel.config.devices.caption",
-    "panel.download_diagnostics":"ui.panel.config.devices.download_diagnostics",
-    "panel.entities":"ui.panel.config.devices.entities.entities",
-    "panel.entity_visibility":"ui.panel.config.devices.entities.entities",
-    "panel.unavailable":"state.default.unavailable",
+    "common.close": "ui.card.cover.close_cover",
+    "common.cancel": "ui.common.cancel",
+    "common.details": "ui.dialogs.more_info_control.details",
+    "common.loading": "ui.common.loading",
+    "common.open": "ui.card.cover.open_cover",
+    "common.refresh": "ui.common.refresh",
+    "common.retry": "ui.panel.app.retry",
+    "common.run": "ui.card.service.run",
+    "common.save": "ui.common.save",
+    "common.stop": "ui.card.cover.stop_cover",
+    "common.turn_off": "ui.card.common.turn_off",
+    "common.turn_on": "ui.card.common.turn_on",
+    "group.energy": "panel.energy",
+    "group.sensors": "ui.panel.config.devices.entities.sensor",
+    "panel.device_one": "ui.panel.config.devices.type.device_heading",
+    "panel.device_other": "ui.panel.config.devices.caption",
+    "panel.download_diagnostics":
+      "ui.panel.config.devices.download_diagnostics",
+    "panel.entities": "ui.panel.config.devices.entities.entities",
+    "panel.entity_visibility": "ui.panel.config.devices.entities.entities",
+    "panel.unavailable": "state.default.unavailable",
   };
 
   const nativeTranslations = new WeakMap();
-  const translationLanguage = hass => hass?.locale?.language || hass?.language || "en-US";
-  const translationContext = hass => hass?.connection || hass;
+  const translationLanguage = (hass) =>
+    hass?.locale?.language || hass?.language || "en-US";
+  const translationContext = (hass) => hass?.connection || hass;
 
   function rememberTranslations(hass, results) {
     const context = translationContext(hass);
     let languages = nativeTranslations.get(context);
-    if (!languages) nativeTranslations.set(context, languages = new Map());
-    languages.set(translationLanguage(hass), results.filter(value => typeof value === "function"));
+    if (!languages) nativeTranslations.set(context, (languages = new Map()));
+    languages.set(
+      translationLanguage(hass),
+      results.filter((value) => typeof value === "function"),
+    );
   }
 
   function nativeText(hass, key, ...args) {
@@ -81,7 +106,10 @@
     if (direct && direct !== key) return direct;
     if (!hass) return undefined;
     // Keep returned localizers until HA publishes its refreshed context.
-    const loaded = nativeTranslations.get(translationContext(hass))?.get(translationLanguage(hass)) || [];
+    const loaded =
+      nativeTranslations
+        .get(translationContext(hass))
+        ?.get(translationLanguage(hass)) || [];
     for (const localize of loaded) {
       const value = localize(key, ...args);
       if (value && value !== key) return value;
@@ -91,19 +119,32 @@
 
   function languageFor(hass) {
     const language = (
-      hass?.locale?.language
-      || hass?.language
-      || (typeof document !== "undefined" ? document.documentElement?.lang : "")
-      || "en-US"
-    ).replace(/_/g, "-").toLowerCase();
+      hass?.locale?.language ||
+      hass?.language ||
+      (typeof document !== "undefined" ? document.documentElement?.lang : "") ||
+      "en-US"
+    )
+      .replace(/_/g, "-")
+      .toLowerCase();
     const base = language.split("-", 1)[0];
-    return LANGUAGE_KEYS.get(language) || LANGUAGE_KEYS.get(base === "no" ? "nb" : base) || "en-US";
+    return (
+      LANGUAGE_KEYS.get(language) ||
+      LANGUAGE_KEYS.get(base === "no" ? "nb" : base) ||
+      "en-US"
+    );
   }
 
   function formatCount(count, hass) {
     // Panel totals have no backing entity; HA owns their numeric display format.
-    const display = {entity_id:"sensor.wiser_hub_summary", state:String(count), attributes:{count}};
-    return hass?.formatEntityAttributeValue?.(display, "count", count) ?? String(count);
+    const display = {
+      entity_id: "sensor.wiser_hub_summary",
+      state: String(count),
+      attributes: { count },
+    };
+    return (
+      hass?.formatEntityAttributeValue?.(display, "count", count) ??
+      String(count)
+    );
   }
 
   function localize(key, hass, values = {}) {
@@ -111,11 +152,15 @@
     const nativeKey = NATIVE_KEYS[key];
     const native = nativeKey ? nativeText(hass, nativeKey, values) : "";
     const translated = nativeKey
-      ? native && native !== nativeKey ? native : ""
+      ? native && native !== nativeKey
+        ? native
+        : ""
       : TRANSLATIONS[language]?.[key] || TRANSLATIONS["en-US"]?.[key] || key;
     return translated.replace(/\{(\w+)\}/g, (token, name) => {
       const value = values[name];
-      return name === "count" && typeof value === "number" ? formatCount(value, hass) : String(value ?? token);
+      return name === "count" && typeof value === "number"
+        ? formatCount(value, hass)
+        : String(value ?? token);
     });
   }
 
@@ -124,38 +169,64 @@
     if (!pluralFormatters.has(language)) {
       pluralFormatters.set(language, new Intl.PluralRules(language));
     }
-    const form = pluralFormatters.get(language).select(count) === "one" ? "one" : "other";
+    const form =
+      pluralFormatters.get(language).select(count) === "one" ? "one" : "other";
     return `${prefix}_${form}`;
   }
-  const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;",
-  })[character]);
-  const unavailable = state => !state || state.state === "unavailable";
-  const numeric = state => state && state.state !== "" && Number.isFinite(Number(state.state));
+  const esc = (value) =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
+  const unavailable = (state) => !state || state.state === "unavailable";
+  const numeric = (state) =>
+    state && state.state !== "" && Number.isFinite(Number(state.state));
   function groupColumnCount(width) {
     const panelWidth = Number.isFinite(Number(width)) ? Number(width) : 0;
     const availableWidth = Math.max(
       0,
       Math.min(panelWidth, PAGE_MAX_WIDTH) - PAGE_MAX_HORIZONTAL_PADDING,
     );
-    const fittingColumns = Math.floor((availableWidth + GROUP_GAP) / (GROUP_MIN_WIDTH + GROUP_GAP));
+    const fittingColumns = Math.floor(
+      (availableWidth + GROUP_GAP) / (GROUP_MIN_WIDTH + GROUP_GAP),
+    );
     return Math.max(1, Math.min(GROUP_MAX_COLUMNS, fittingColumns));
   }
   function entityName(state, entry, hass) {
     // Full registry entries distinguish a user's name from the backend default.
     // Reuse HA's existing Wiser/device-class catalogue for that default only.
     if (entry?.name) return entry.name;
-    if (state && Object.hasOwn(entry || {}, "original_name") && entry.platform === "wiser") {
+    if (
+      state &&
+      Object.hasOwn(entry || {}, "original_name") &&
+      entry.platform === "wiser"
+    ) {
       const domain = state.entity_id.split(".")[0];
-      const key = entry.translation_key && `component.wiser.entity.${domain}.${entry.translation_key}.name`;
+      const key =
+        entry.translation_key &&
+        `component.wiser.entity.${domain}.${entry.translation_key}.name`;
       // Registry entries omit dynamic-name values. Preserve those tokens so
       // HA's formatter does not log MISSING_VALUE before we use its backend name.
-      const ownLabel = key && nativeText(hass, key, {
-        channel:"{channel}", name:"{name}", sensor:"{sensor}",
-      });
+      const ownLabel =
+        key &&
+        nativeText(hass, key, {
+          channel: "{channel}",
+          name: "{name}",
+          sensor: "{sensor}",
+        });
       if (typeof ownLabel === "string" && ownLabel && ownLabel !== key) {
         if (!/\{[^}]+\}/.test(ownLabel)) return ownLabel;
-      } else if (["sensor","binary_sensor"].includes(domain) && state.attributes?.device_class) {
+      } else if (
+        ["sensor", "binary_sensor"].includes(domain) &&
+        state.attributes?.device_class
+      ) {
         const classKey = `component.${domain}.entity_component.${state.attributes.device_class}.name`;
         const label = nativeText(hass, classKey);
         if (label && label !== classKey) return label;
@@ -163,32 +234,42 @@
     }
     if (state && typeof hass?.formatEntityName === "function") {
       try {
-        const formatted = hass.formatEntityName(state, {type:"entity"});
+        const formatted = hass.formatEntityName(state, { type: "entity" });
         if (typeof formatted === "string" && formatted.trim()) return formatted;
       } catch (_error) {
         // Fall back to the registry and state values below.
       }
     }
-    return entry?.name
-      || entry?.original_name
-      || state?.attributes?.friendly_name
-      || entry?.entity_id
-      || "";
+    return (
+      entry?.name ||
+      entry?.original_name ||
+      state?.attributes?.friendly_name ||
+      entry?.entity_id ||
+      ""
+    );
   }
-  const deviceClass = state => state?.attributes?.device_class || "";
-  const domainOf = entityId => entityId?.split(".", 1)[0] || "";
+  const deviceClass = (state) => state?.attributes?.device_class || "";
+  const domainOf = (entityId) => entityId?.split(".", 1)[0] || "";
   const relativeTime = (value, hass) => {
     const date = value ? new Date(value) : null;
     if (!date || !Number.isFinite(date.getTime())) return "";
-    const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+    const seconds = Math.max(
+      0,
+      Math.round((Date.now() - date.getTime()) / 1000),
+    );
     const language = languageFor(hass);
     if (!relativeTimeFormatters.has(language)) {
-      relativeTimeFormatters.set(language, new Intl.RelativeTimeFormat(language, {numeric:"auto"}));
+      relativeTimeFormatters.set(
+        language,
+        new Intl.RelativeTimeFormat(language, { numeric: "auto" }),
+      );
     }
     const formatter = relativeTimeFormatters.get(language);
     if (seconds < 60) return formatter.format(0, "second");
-    if (seconds < 3600) return formatter.format(-Math.floor(seconds / 60), "minute");
-    if (seconds < 86400) return formatter.format(-Math.floor(seconds / 3600), "hour");
+    if (seconds < 3600)
+      return formatter.format(-Math.floor(seconds / 60), "minute");
+    if (seconds < 86400)
+      return formatter.format(-Math.floor(seconds / 3600), "hour");
     return formatter.format(-Math.floor(seconds / 86400), "day");
   };
 
@@ -208,28 +289,47 @@
   ];
   const GROUP_KEYS = GROUPS.map(([key]) => key);
   const GROUP_KEY_SET = new Set(GROUP_KEYS);
-  const GROUP_META = new Map(GROUPS.map(([key, titleKey, icon]) => [key, {titleKey, icon}]));
+  const GROUP_META = new Map(
+    GROUPS.map(([key, titleKey, icon]) => [key, { titleKey, icon }]),
+  );
   function orderedGroupKeys(order) {
     const configured = Array.isArray(order)
-      ? order.filter((key, index) => GROUP_KEY_SET.has(key) && order.indexOf(key) === index)
+      ? order.filter(
+          (key, index) =>
+            GROUP_KEY_SET.has(key) && order.indexOf(key) === index,
+        )
       : [];
-    return [...configured, ...GROUP_KEYS.filter(key => !configured.includes(key))];
+    return [
+      ...configured,
+      ...GROUP_KEYS.filter((key) => !configured.includes(key)),
+    ];
   }
-  const sectionFlow = value => value === "vertical" ? "vertical" : "horizontal";
+  const sectionFlow = (value) =>
+    value === "vertical" ? "vertical" : "horizontal";
   function verticalGroupColumns(items, requestedColumns) {
-    const columnCount = Math.max(1, Math.min(Number(requestedColumns) || 1, items.length || 1));
-    const columns = Array.from({length:columnCount}, () => []);
+    const columnCount = Math.max(
+      1,
+      Math.min(Number(requestedColumns) || 1, items.length || 1),
+    );
+    const columns = Array.from({ length: columnCount }, () => []);
     let offset = 0;
     let remainingWeight = items.reduce((total, item) => total + item.weight, 0);
-    for (let column = 0; column < columnCount && offset < items.length; column += 1) {
+    for (
+      let column = 0;
+      column < columnCount && offset < items.length;
+      column += 1
+    ) {
       const columnsLeft = columnCount - column;
       const targetWeight = remainingWeight / columnsLeft;
       let columnWeight = 0;
       while (offset < items.length - (columnsLeft - 1)) {
         const next = items[offset];
         const currentDifference = Math.abs(targetWeight - columnWeight);
-        const nextDifference = Math.abs(targetWeight - (columnWeight + next.weight));
-        if (columns[column].length && currentDifference <= nextDifference) break;
+        const nextDifference = Math.abs(
+          targetWeight - (columnWeight + next.weight),
+        );
+        if (columns[column].length && currentDifference <= nextDifference)
+          break;
         columns[column].push(next);
         columnWeight += next.weight;
         offset += 1;
@@ -244,8 +344,11 @@
     return columns;
   }
   function horizontalGroupColumns(items, requestedColumns) {
-    const columnCount = Math.max(1, Math.min(Number(requestedColumns) || 1, items.length || 1));
-    const columns = Array.from({length:columnCount}, () => []);
+    const columnCount = Math.max(
+      1,
+      Math.min(Number(requestedColumns) || 1, items.length || 1),
+    );
+    const columns = Array.from({ length: columnCount }, () => []);
     const columnWeights = Array(columnCount).fill(0);
     for (const item of items) {
       const column = columnWeights.indexOf(Math.min(...columnWeights));
@@ -254,93 +357,177 @@
     }
     return columns;
   }
-  const ENERGY_CLASSES = new Set(["power", "energy", "current", "voltage", "power_factor", "gas", "water"]);
-  const ENVIRONMENT_CLASSES = new Set(["temperature", "humidity", "pressure", "illuminance", "moisture", "volatile_organic_compounds"]);
-  const DIAGNOSTIC_CLASSES = new Set(["battery", "signal_strength", "connectivity", "timestamp", "duration"]);
-  const CHART_CLASSES = new Set([
-    "power", "energy", "temperature", "humidity", "battery",
-    "signal_strength", "pressure", "current", "voltage",
+  const ENERGY_CLASSES = new Set([
+    "power",
+    "energy",
+    "current",
+    "voltage",
+    "power_factor",
+    "gas",
+    "water",
   ]);
-  const STATIC_READING = /(?:^|[ ._-])(maximum|minimum|max|min|capacity|limit|rating|rated)(?:$|[ ._-])/i;
+  const ENVIRONMENT_CLASSES = new Set([
+    "temperature",
+    "humidity",
+    "pressure",
+    "illuminance",
+    "moisture",
+    "volatile_organic_compounds",
+  ]);
+  const DIAGNOSTIC_CLASSES = new Set([
+    "battery",
+    "signal_strength",
+    "connectivity",
+    "timestamp",
+    "duration",
+  ]);
+  const CHART_CLASSES = new Set([
+    "power",
+    "energy",
+    "temperature",
+    "humidity",
+    "battery",
+    "signal_strength",
+    "pressure",
+    "current",
+    "voltage",
+  ]);
+  const STATIC_READING =
+    /(?:^|[ ._-])(maximum|minimum|max|min|capacity|limit|rating|rated)(?:$|[ ._-])/i;
 
   function chartable(entry, state) {
-    return numeric(state)
-      && CHART_CLASSES.has(deviceClass(state))
-      && !STATIC_READING.test(`${entry.entity_id} ${entityName(state, entry)}`);
+    return (
+      numeric(state) &&
+      CHART_CLASSES.has(deviceClass(state)) &&
+      !STATIC_READING.test(`${entry.entity_id} ${entityName(state, entry)}`)
+    );
   }
 
   const SEASONAL_COMFORT_DOMAINS = {
-    seasonal_comfort_enabled:"switch",
-    summer_comfort_enabled:"switch",
-    indoor_discomfort_temperature:"number",
-    outdoor_discomfort_temperature:"number",
-    summer_discomfort_prevention:"binary_sensor",
-    summer_comfort_available:"binary_sensor",
-    weather_temperature:"sensor",
-    weather_next_day_2pm_temperature:"sensor",
-    respect_seasonal_comfort:"switch",
-    respect_summer_comfort:"switch",
-    include_in_summer_comfort:"switch",
+    seasonal_comfort_enabled: "switch",
+    summer_comfort_enabled: "switch",
+    indoor_discomfort_temperature: "number",
+    outdoor_discomfort_temperature: "number",
+    summer_discomfort_prevention: "binary_sensor",
+    summer_comfort_available: "binary_sensor",
+    weather_temperature: "sensor",
+    weather_next_day_2pm_temperature: "sensor",
+    respect_seasonal_comfort: "switch",
+    respect_summer_comfort: "switch",
+    include_in_summer_comfort: "switch",
   };
   const HEATING_KEYS = {
-    binary_sensor:new Set([
-      "heating_active", "heating_channel_active", "hot_water_circuit_active", "hot_water_active",
+    binary_sensor: new Set([
+      "heating_active",
+      "heating_channel_active",
+      "hot_water_circuit_active",
+      "hot_water_active",
     ]),
-    sensor:new Set([
-      "heating", "heating_channel", "heating_demand", "heating_demand_channel", "hot_water_demand",
+    sensor: new Set([
+      "heating",
+      "heating_channel",
+      "heating_demand",
+      "heating_demand_channel",
+      "hot_water_demand",
     ]),
   };
   const OPENTHERM_KEYS = {
-    sensor:new Set([
-      "boiler_flow_temperature", "boiler_return_temperature", "ch_flow_temperature", "ch_return_temperature",
-      "ch_flow_active_lower_setpoint", "ch_flow_active_upper_setpoint", "ch1_flow_setpoint", "ch2_flow_setpoint",
-      "connection_status", "hw_flow_setpoint", "operating_mode", "tracked_room_id", "room_setpoint", "room_temperature",
-      "ch_pressure_bar", "delta_t", "relative_modulation_level", "minimum_modulation_level", "maximum_capacity_kw",
-      "estimated_boiler_output", "boiler_exhaust_temperature", "hw_temperature", "hw_flow_rate", "slave_status",
-      "flame_statistics", "coprocessor_version", "coprocessor_update_status", "boiler_ch_setpoint",
-      "boiler_ch_setpoint_lower_bound", "boiler_ch_setpoint_upper_bound", "boiler_hw_setpoint",
-      "boiler_hw_setpoint_lower_bound", "boiler_hw_setpoint_upper_bound",
+    sensor: new Set([
+      "boiler_flow_temperature",
+      "boiler_return_temperature",
+      "ch_flow_temperature",
+      "ch_return_temperature",
+      "ch_flow_active_lower_setpoint",
+      "ch_flow_active_upper_setpoint",
+      "ch1_flow_setpoint",
+      "ch2_flow_setpoint",
+      "connection_status",
+      "hw_flow_setpoint",
+      "operating_mode",
+      "tracked_room_id",
+      "room_setpoint",
+      "room_temperature",
+      "ch_pressure_bar",
+      "delta_t",
+      "relative_modulation_level",
+      "minimum_modulation_level",
+      "maximum_capacity_kw",
+      "estimated_boiler_output",
+      "boiler_exhaust_temperature",
+      "hw_temperature",
+      "hw_flow_rate",
+      "slave_status",
+      "flame_statistics",
+      "coprocessor_version",
+      "coprocessor_update_status",
+      "boiler_ch_setpoint",
+      "boiler_ch_setpoint_lower_bound",
+      "boiler_ch_setpoint_upper_bound",
+      "boiler_hw_setpoint",
+      "boiler_hw_setpoint_lower_bound",
+      "boiler_hw_setpoint_upper_bound",
     ]),
-    binary_sensor:new Set([
-      "ch1_flow_enabled", "ch2_flow_enabled", "hw_enabled", "boiler_fault", "central_heating_active",
-      "central_heating_2_active", "flame_active", "cooling_active", "diagnostic_event",
-      "boiler_ch_max_setpoint_read_write", "boiler_ch_max_setpoint_transfer_enable",
-      "boiler_hw_setpoint_read_write", "boiler_hw_setpoint_transfer_enable",
+    binary_sensor: new Set([
+      "ch1_flow_enabled",
+      "ch2_flow_enabled",
+      "hw_enabled",
+      "boiler_fault",
+      "central_heating_active",
+      "central_heating_2_active",
+      "flame_active",
+      "cooling_active",
+      "diagnostic_event",
+      "boiler_ch_max_setpoint_read_write",
+      "boiler_ch_max_setpoint_transfer_enable",
+      "boiler_hw_setpoint_read_write",
+      "boiler_hw_setpoint_transfer_enable",
     ]),
   };
 
   function groupFor(entry, state) {
     const domain = domainOf(entry.entity_id);
     const kind = deviceClass(state);
-    if (domain === "sensor" && entry.translation_key?.startsWith("energy_tariff_")) return "tariffs";
-    if (SEASONAL_COMFORT_DOMAINS[entry.translation_key] === domain) return "seasonal_comfort";
+    if (
+      domain === "sensor" &&
+      entry.translation_key?.startsWith("energy_tariff_")
+    )
+      return "tariffs";
+    if (SEASONAL_COMFORT_DOMAINS[entry.translation_key] === domain)
+      return "seasonal_comfort";
     if (OPENTHERM_KEYS[domain]?.has(entry.translation_key)) return "opentherm";
     if (HEATING_KEYS[domain]?.has(entry.translation_key)) return "heating";
     if (domain === "update") return "system";
-    if (entry.entity_category === "diagnostic" || DIAGNOSTIC_CLASSES.has(kind)) return "diagnostics";
-    if (domain === "climate" || entry.entity_id.includes("hot_water")) return "heating";
+    if (entry.entity_category === "diagnostic" || DIAGNOSTIC_CLASSES.has(kind))
+      return "diagnostics";
+    if (domain === "climate" || entry.entity_id.includes("hot_water"))
+      return "heating";
     if (entry.entity_category === "config") return "controls";
     if (["switch", "light", "cover"].includes(domain)) return "controls";
     if (ENERGY_CLASSES.has(kind)) return "energy";
     if (ENVIRONMENT_CLASSES.has(kind)) return "environment";
     if (domain === "binary_sensor") return "safety";
     if (domain === "button") return "actions";
-    if (["select", "number", "input_number"].includes(domain)) return "controls";
+    if (["select", "number", "input_number"].includes(domain))
+      return "controls";
     if (domain === "sensor") return "sensors";
     return "system";
   }
 
   function chartPoints(values, width = 300, height = 86) {
-    if (!values.length) return {points:"", min:null, max:null};
-    const numbers = values.map(item => item.value);
-    const min = Math.min(...numbers), max = Math.max(...numbers);
+    if (!values.length) return { points: "", min: null, max: null };
+    const numbers = values.map((item) => item.value);
+    const min = Math.min(...numbers),
+      max = Math.max(...numbers);
     const span = max - min || 1;
-    const points = values.map((item, index) => {
-      const x = values.length === 1 ? width : index / (values.length - 1) * width;
-      const y = height - 5 - (item.value - min) / span * (height - 10);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(" ");
-    return {points, min, max};
+    const points = values
+      .map((item, index) => {
+        const x =
+          values.length === 1 ? width : (index / (values.length - 1)) * width;
+        const y = height - 5 - ((item.value - min) / span) * (height - 10);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    return { points, min, max };
   }
 
   class WiserHubPanel extends HTMLElement {
@@ -348,7 +535,7 @@
 
     constructor() {
       super();
-      this.attachShadow({mode:"open"});
+      this.attachShadow({ mode: "open" });
       this.shadowRoot.innerHTML = `<div id="panel-content"></div>
         <ha-dialog id="config-dialog" width="medium"></ha-dialog>`;
       this._entries = [];
@@ -377,14 +564,26 @@
       this._resizeObserver = null;
       this._configFingerprint = "";
       this._registryLoaded = false;
-      this.shadowRoot.addEventListener("click", event => this._click(event));
-      this.shadowRoot.addEventListener("keydown", event => this._keydown(event));
-      this.shadowRoot.addEventListener("change", event => this._change(event));
-      this.shadowRoot.addEventListener("dragstart", event => this._sectionDragStart(event));
-      this.shadowRoot.addEventListener("dragover", event => this._sectionDragOver(event));
-      this.shadowRoot.addEventListener("drop", event => this._sectionDrop(event));
-      this.shadowRoot.addEventListener("dragend", () => this._clearSectionDrag());
-      this.shadowRoot.addEventListener("input", event => {
+      this.shadowRoot.addEventListener("click", (event) => this._click(event));
+      this.shadowRoot.addEventListener("keydown", (event) =>
+        this._keydown(event),
+      );
+      this.shadowRoot.addEventListener("change", (event) =>
+        this._change(event),
+      );
+      this.shadowRoot.addEventListener("dragstart", (event) =>
+        this._sectionDragStart(event),
+      );
+      this.shadowRoot.addEventListener("dragover", (event) =>
+        this._sectionDragOver(event),
+      );
+      this.shadowRoot.addEventListener("drop", (event) =>
+        this._sectionDrop(event),
+      );
+      this.shadowRoot.addEventListener("dragend", () =>
+        this._clearSectionDrag(),
+      );
+      this.shadowRoot.addEventListener("input", (event) => {
         if (event.target?.id === "search") {
           this._query = event.target.value;
           this._renderSoon();
@@ -393,7 +592,11 @@
       const configDialog = this.shadowRoot.querySelector?.("#config-dialog");
       configDialog?.addEventListener("closed", () => this._closeEditor());
       configDialog?.addEventListener("close-dialog", () => this._closeEditor());
-      this.shadowRoot.addEventListener("toggle", event => this._sectionToggled(event), true);
+      this.shadowRoot.addEventListener(
+        "toggle",
+        (event) => this._sectionToggled(event),
+        true,
+      );
     }
 
     set panel(value) {
@@ -404,26 +607,38 @@
       this._configFingerprint = fingerprint;
       const hubs = Array.isArray(config.hubs) ? config.hubs : [];
       if (!hubs.includes(this._hub)) {
-        const rememberedHub = config.panel_id ? selectedHubs.get(config.panel_id) : undefined;
+        const rememberedHub = config.panel_id
+          ? selectedHubs.get(config.panel_id)
+          : undefined;
         this._hub = hubs.includes(rememberedHub) ? rememberedHub : hubs[0];
       }
-      if (config.panel_id && this._hub) selectedHubs.set(config.panel_id, this._hub);
+      if (config.panel_id && this._hub)
+        selectedHubs.set(config.panel_id, this._hub);
       if (changed) this._registryLoaded = false;
       if (!this._registryLoaded) this._discover();
     }
 
     set hass(value) {
       const firstHass = !this._hass;
-      const updateAffectsPanel = this._hassUpdateAffectsPanel(this._hass, value);
-      const connectionChanged = this._hass?.connection && this._hass.connection !== value?.connection;
-      const registryChanged = Boolean(this._hass && (
-        this._hass.entities !== value?.entities || this._hass.devices !== value?.devices
-      ));
+      const updateAffectsPanel = this._hassUpdateAffectsPanel(
+        this._hass,
+        value,
+      );
+      const connectionChanged =
+        this._hass?.connection && this._hass.connection !== value?.connection;
+      const registryChanged = Boolean(
+        this._hass &&
+        (this._hass.entities !== value?.entities ||
+          this._hass.devices !== value?.devices),
+      );
       this._hass = value;
       this._ensureTranslations();
       let optimisticChanged = false;
       for (const [entityId, pending] of this._optimistic) {
-        if (value?.states?.[entityId]?.state === pending.state || Date.now() - pending.at > 5000) {
+        if (
+          value?.states?.[entityId]?.state === pending.state ||
+          Date.now() - pending.at > 5000
+        ) {
           this._optimistic.delete(entityId);
           optimisticChanged = true;
         }
@@ -431,39 +646,59 @@
       if (connectionChanged || registryChanged) {
         this._registryLoaded = false;
         this._discover(true);
-      } else if (firstHass && !this._registryLoaded && this._config) this._discover();
+      } else if (firstHass && !this._registryLoaded && this._config)
+        this._discover();
       else if (updateAffectsPanel || optimisticChanged) this._renderSoon();
     }
 
     _ensureTranslations() {
       const hass = this._hass;
-      if (!hass || (!hass.loadFragmentTranslation && !hass.loadBackendTranslation)) return;
+      if (
+        !hass ||
+        (!hass.loadFragmentTranslation && !hass.loadBackendTranslation)
+      )
+        return;
       const language = translationLanguage(hass);
       const context = translationContext(hass);
-      if (this._translationLanguage === language && this._translationConnection === context
-        && this._translationPromise) return this._translationPromise;
+      if (
+        this._translationLanguage === language &&
+        this._translationConnection === context &&
+        this._translationPromise
+      )
+        return this._translationPromise;
       this._translationLanguage = language;
       this._translationConnection = context;
       const request = {};
       this._translationRequest = request;
       this._translationPromise = Promise.all([
-        ...["config", "lovelace"].map(fragment => hass.loadFragmentTranslation?.(fragment)),
+        ...["config", "lovelace"].map((fragment) =>
+          hass.loadFragmentTranslation?.(fragment),
+        ),
         hass.loadBackendTranslation?.("entity", ["wiser"]),
-        hass.loadBackendTranslation?.("entity_component", ["sensor", "binary_sensor"]),
-      ]).then(results => {
-        if (this._translationRequest !== request) return;
-        rememberTranslations(hass, results);
-        this._renderSoon();
-      }).catch(error => {
-        if (this._translationRequest === request) this._translationPromise = undefined;
-        console.error("Unable to load Home Assistant hub translations", error);
-      });
+        hass.loadBackendTranslation?.("entity_component", [
+          "sensor",
+          "binary_sensor",
+        ]),
+      ])
+        .then((results) => {
+          if (this._translationRequest !== request) return;
+          rememberTranslations(hass, results);
+          this._renderSoon();
+        })
+        .catch((error) => {
+          if (this._translationRequest === request)
+            this._translationPromise = undefined;
+          console.error(
+            "Unable to load Home Assistant hub translations",
+            error,
+          );
+        });
       return this._translationPromise;
     }
 
     connectedCallback() {
       if (typeof ResizeObserver === "function") {
-        this._resizeObserver ||= new ResizeObserver(entries => {
+        this._resizeObserver ||= new ResizeObserver((entries) => {
           const width = entries[0]?.contentRect?.width || this.clientWidth;
           const columnCount = groupColumnCount(width);
           if (columnCount === this._groupColumnCount) return;
@@ -492,23 +727,26 @@
     _hassUpdateAffectsPanel(previous, next) {
       if (!previous || !next) return true;
       if (
-        previous.language !== next.language
-        || previous.locale !== next.locale
-        || previous.localize !== next.localize
-        || previous.formatEntityName !== next.formatEntityName
-        || previous.formatEntityState !== next.formatEntityState
-        || previous.formatEntityAttributeValue !== next.formatEntityAttributeValue
-        || previous.entities !== next.entities
-        || previous.devices !== next.devices
-        || previous.areas !== next.areas
-      ) return true;
-      return this._attentionEntries().some(entry => (
-        previous.states?.[entry.entity_id] !== next.states?.[entry.entity_id]
-      ));
+        previous.language !== next.language ||
+        previous.locale !== next.locale ||
+        previous.localize !== next.localize ||
+        previous.formatEntityName !== next.formatEntityName ||
+        previous.formatEntityState !== next.formatEntityState ||
+        previous.formatEntityAttributeValue !==
+          next.formatEntityAttributeValue ||
+        previous.entities !== next.entities ||
+        previous.devices !== next.devices ||
+        previous.areas !== next.areas
+      )
+        return true;
+      return this._attentionEntries().some(
+        (entry) =>
+          previous.states?.[entry.entity_id] !== next.states?.[entry.entity_id],
+      );
     }
 
     async _discover(force = false) {
-      if (!this._hass || !this._config || this._discovering && !force) return;
+      if (!this._hass || !this._config || (this._discovering && !force)) return;
       const generation = (this._discoveryGeneration || 0) + 1;
       this._discoveryGeneration = generation;
       this._discovering = true;
@@ -517,85 +755,117 @@
       this._renderSoon();
       try {
         const [entries, devices] = await Promise.all([
-          this._hass.callWS({type:"config/entity_registry/list"}),
-          this._hass.callWS({type:"config/device_registry/list"}),
+          this._hass.callWS({ type: "config/entity_registry/list" }),
+          this._hass.callWS({ type: "config/device_registry/list" }),
         ]);
         if (generation !== this._discoveryGeneration) return;
-        this._entries = entries.filter(entry => entry.platform === "wiser");
+        this._entries = entries.filter((entry) => entry.platform === "wiser");
         this._devices = devices;
         this._registryLoaded = true;
         this._loading = false;
         this._loadHistory();
       } catch (error) {
         if (generation !== this._discoveryGeneration) return;
-        const message = await errorMessage(this._hass, error, "config/entity_registry/list");
+        const message = await errorMessage(
+          this._hass,
+          error,
+          "config/entity_registry/list",
+        );
         if (generation !== this._discoveryGeneration) return;
         this._loading = false;
-        this._error = this._t("panel.discovery_error", {error:message});
+        this._error = this._t("panel.discovery_error", { error: message });
       } finally {
         if (generation === this._discoveryGeneration) this._discovering = false;
         this._renderSoon();
       }
     }
 
-    _hubId(hub = this._hub) { return this._config?.hub_ids?.[hub]; }
+    _hubId(hub = this._hub) {
+      return this._config?.hub_ids?.[hub];
+    }
     _integrationEntries(includeDisabled = false, hub = this._hub) {
       const hubId = this._hubId(hub);
-      return this._entries.filter(entry => (!hubId || entry.config_entry_id === hubId)
-        && (includeDisabled || !entry.disabled_by));
+      return this._entries.filter(
+        (entry) =>
+          (!hubId || entry.config_entry_id === hubId) &&
+          (includeDisabled || !entry.disabled_by),
+      );
     }
     _hubEntries(includeDisabled = false, hub = this._hub) {
       const deviceId = this._hubDevice(hub)?.id;
-      return this._integrationEntries(includeDisabled, hub)
-        .filter(entry => deviceId && entry.device_id === deviceId);
+      return this._integrationEntries(includeDisabled, hub).filter(
+        (entry) => deviceId && entry.device_id === deviceId,
+      );
     }
     _hubSettings(hub = this._hub) {
       return this._config?.card_configs?.[hub] || {};
     }
     _hiddenSections() {
-      return new Set(Array.isArray(this._hubSettings().hidden_sections)
-        ? this._hubSettings().hidden_sections
-        : []);
+      return new Set(
+        Array.isArray(this._hubSettings().hidden_sections)
+          ? this._hubSettings().hidden_sections
+          : [],
+      );
     }
     _hiddenEntities() {
-      return new Set(Array.isArray(this._hubSettings().hidden_entities)
-        ? this._hubSettings().hidden_entities
-        : []);
+      return new Set(
+        Array.isArray(this._hubSettings().hidden_entities)
+          ? this._hubSettings().hidden_entities
+          : [],
+      );
     }
     _configurableEntities(hub = this._hub) {
       return this._hubEntries(false, hub)
-        .map(entry => ({entry, state:this._hass?.states?.[entry.entity_id]}))
-        .filter(({state}) => state)
-        .sort((left, right) => entityName(left.state, left.entry, this._hass)
-          .localeCompare(entityName(right.state, right.entry, this._hass), languageFor(this._hass)));
+        .map((entry) => ({
+          entry,
+          state: this._hass?.states?.[entry.entity_id],
+        }))
+        .filter(({ state }) => state)
+        .sort((left, right) =>
+          entityName(left.state, left.entry, this._hass).localeCompare(
+            entityName(right.state, right.entry, this._hass),
+            languageFor(this._hass),
+          ),
+        );
     }
     _attentionEntries() {
       const disabledDeviceIds = new Set(
-        this._integrationDevices().filter(device => device.disabled_by).map(device => device.id),
+        this._integrationDevices()
+          .filter((device) => device.disabled_by)
+          .map((device) => device.id),
       );
-      return this._integrationEntries()
-        .filter(entry => !entry.device_id || !disabledDeviceIds.has(entry.device_id));
+      return this._integrationEntries().filter(
+        (entry) => !entry.device_id || !disabledDeviceIds.has(entry.device_id),
+      );
     }
     _visibleEntities() {
       const language = languageFor(this._hass);
       const query = this._query.trim().toLocaleLowerCase(language);
       const hiddenEntities = this._hiddenEntities();
       return this._hubEntries()
-        .map(entry => ({entry, state:this._displayState(entry.entity_id)}))
-        .filter(item => item.state)
-        .filter(({entry}) => !hiddenEntities.has(entry.entity_id))
-        .filter(({entry, state}) => {
+        .map((entry) => ({ entry, state: this._displayState(entry.entity_id) }))
+        .filter((item) => item.state)
+        .filter(({ entry }) => !hiddenEntities.has(entry.entity_id))
+        .filter(({ entry, state }) => {
           const searchable = `${entityName(state, entry, this._hass)} ${entry.entity_id} ${state.state}`;
-          return !query || searchable.toLocaleLowerCase(language).includes(query);
+          return (
+            !query || searchable.toLocaleLowerCase(language).includes(query)
+          );
         });
     }
     _displayState(entityId) {
       const state = this._hass?.states?.[entityId];
       const pending = this._optimistic.get(entityId);
-      return pending && state ? {...state, state:pending.state, last_changed:new Date(pending.at).toISOString()} : state;
+      return pending && state
+        ? {
+            ...state,
+            state: pending.state,
+            last_changed: new Date(pending.at).toISOString(),
+          }
+        : state;
     }
     _showOptimistic(entityId, value) {
-      this._optimistic.set(entityId, {state:String(value), at:Date.now()});
+      this._optimistic.set(entityId, { state: String(value), at: Date.now() });
       this._renderSoon();
     }
     _sectionStateKey(hub) {
@@ -606,15 +876,19 @@
       if (this._sectionStates.has(hub)) return this._sectionStates.get(hub);
       let saved;
       try {
-        saved = JSON.parse(window.localStorage?.getItem(this._sectionStateKey(hub)) || "null");
+        saved = JSON.parse(
+          window.localStorage?.getItem(this._sectionStateKey(hub)) || "null",
+        );
       } catch (_error) {
         saved = null;
       }
       const state = {
-        closedGroups:new Set(Array.isArray(saved?.closed_groups)
-          ? saved.closed_groups.filter(key => GROUP_KEY_SET.has(key))
-          : []),
-        chartsOpen:saved?.charts_open !== false,
+        closedGroups: new Set(
+          Array.isArray(saved?.closed_groups)
+            ? saved.closed_groups.filter((key) => GROUP_KEY_SET.has(key))
+            : [],
+        ),
+        chartsOpen: saved?.charts_open !== false,
       };
       this._sectionStates.set(hub, state);
       return state;
@@ -623,10 +897,15 @@
       const state = this._sectionStates.get(hub);
       if (!hub || !state) return;
       try {
-        window.localStorage?.setItem(this._sectionStateKey(hub), JSON.stringify({
-          closed_groups:GROUP_KEYS.filter(key => state.closedGroups.has(key)),
-          charts_open:state.chartsOpen,
-        }));
+        window.localStorage?.setItem(
+          this._sectionStateKey(hub),
+          JSON.stringify({
+            closed_groups: GROUP_KEYS.filter((key) =>
+              state.closedGroups.has(key),
+            ),
+            charts_open: state.chartsOpen,
+          }),
+        );
       } catch (_error) {
         // Storage can be disabled; the in-memory state still supports hub switching.
       }
@@ -634,10 +913,11 @@
     _captureSectionState(hub) {
       const content = this.shadowRoot.querySelector?.("#hub-panel-content");
       const renderedHub = content?.dataset?.hub;
-      if (!content || !renderedHub || hub && renderedHub !== hub) return;
+      if (!content || !renderedHub || (hub && renderedHub !== hub)) return;
       const state = this._sectionState(renderedHub);
       let changed = false;
-      for (const group of content.querySelectorAll?.("details.entity-group") || []) {
+      for (const group of content.querySelectorAll?.("details.entity-group") ||
+        []) {
         const wasClosed = state.closedGroups.has(group.dataset.group);
         if (group.open) state.closedGroups.delete(group.dataset.group);
         else state.closedGroups.add(group.dataset.group);
@@ -652,11 +932,13 @@
     }
     _sectionToggled(event) {
       const details = event.target;
-      if (!details?.matches?.("details.entity-group, details.charts-section")) return;
+      if (!details?.matches?.("details.entity-group, details.charts-section"))
+        return;
       const hub = details.closest?.("#hub-panel-content")?.dataset?.hub;
       if (!hub) return;
       const state = this._sectionState(hub);
-      if (details.classList.contains("charts-section")) state.chartsOpen = details.open;
+      if (details.classList.contains("charts-section"))
+        state.chartsOpen = details.open;
       else if (details.open) state.closedGroups.delete(details.dataset.group);
       else state.closedGroups.add(details.dataset.group);
       this._persistSectionState(hub);
@@ -687,7 +969,8 @@
       if (index < 0) return;
       let next;
       if (event.key === "ArrowRight") next = (index + 1) % hubs.length;
-      else if (event.key === "ArrowLeft") next = (index + hubs.length - 1) % hubs.length;
+      else if (event.key === "ArrowLeft")
+        next = (index + hubs.length - 1) % hubs.length;
       else if (event.key === "Home") next = 0;
       else if (event.key === "End") next = hubs.length - 1;
       else return;
@@ -704,8 +987,8 @@
       this._renderSoon();
       try {
         const download = await this._hass.callWS({
-          type:"auth/sign_path",
-          path:`/api/diagnostics/config_entry/${encodeURIComponent(entryId)}`,
+          type: "auth/sign_path",
+          path: `/api/diagnostics/config_entry/${encodeURIComponent(entryId)}`,
         });
         const link = document.createElement("a");
         link.href = download.path;
@@ -715,7 +998,9 @@
         link.remove?.();
         this._clearError();
       } catch (error) {
-        this._error = this._t("panel.diagnostics_error", {error:await errorMessage(this._hass, error, `auth/sign_path`)});
+        this._error = this._t("panel.diagnostics_error", {
+          error: await errorMessage(this._hass, error, `auth/sign_path`),
+        });
       } finally {
         this._diagnosticsBusy = false;
         this._renderSoon();
@@ -723,19 +1008,26 @@
     }
     _integrationDevices(hub = this._hub) {
       const hubId = this._hubId(hub);
-      return this._devices.filter(device => !hubId || device.config_entries?.includes(hubId));
+      return this._devices.filter(
+        (device) => !hubId || device.config_entries?.includes(hubId),
+      );
     }
     _hubDevice(hub = this._hub, devices = this._integrationDevices(hub)) {
-      return devices.find(device => (
-        !device.via_device_id
-        && /wiser|drayton|schneider/i.test(`${device.manufacturer || ""} ${device.model || ""}`)
-      ))
-        || devices.find(device => !device.via_device_id);
+      return (
+        devices.find(
+          (device) =>
+            !device.via_device_id &&
+            /wiser|drayton|schneider/i.test(
+              `${device.manufacturer || ""} ${device.model || ""}`,
+            ),
+        ) || devices.find((device) => !device.via_device_id)
+      );
     }
     _hubGeneration(hub = this._hub) {
       for (const entry of this._hubEntries(true, hub)) {
         const generation = Number(
-          this._hass?.states?.[entry.entity_id]?.attributes?.hardware_generation,
+          this._hass?.states?.[entry.entity_id]?.attributes
+            ?.hardware_generation,
         );
         if (Number.isInteger(generation) && generation > 0) return generation;
       }
@@ -747,24 +1039,45 @@
     }
     _roomDevices(hub = this._hub, devices = this._integrationDevices(hub)) {
       const prefix = `${hub} room `;
-      return devices.filter(device => device.identifiers?.some(identifier => {
-        if (!Array.isArray(identifier) || identifier[0] !== "wiser") return false;
-        const value = identifier[1];
-        return typeof value === "string"
-          && value.startsWith(prefix)
-          && /^\d+$/.test(value.slice(prefix.length));
-      }));
+      return devices.filter((device) =>
+        device.identifiers?.some((identifier) => {
+          if (!Array.isArray(identifier) || identifier[0] !== "wiser")
+            return false;
+          const value = identifier[1];
+          return (
+            typeof value === "string" &&
+            value.startsWith(prefix) &&
+            /^\d+$/.test(value.slice(prefix.length))
+          );
+        }),
+      );
     }
 
     _chartEntities() {
       const hiddenEntities = this._hiddenEntities();
       return this._hubEntries()
-        .map(entry => ({entry, state:this._hass?.states?.[entry.entity_id]}))
-        .filter(({entry}) => !hiddenEntities.has(entry.entity_id))
-        .filter(({entry, state}) => chartable(entry, state))
+        .map((entry) => ({
+          entry,
+          state: this._hass?.states?.[entry.entity_id],
+        }))
+        .filter(({ entry }) => !hiddenEntities.has(entry.entity_id))
+        .filter(({ entry, state }) => chartable(entry, state))
         .sort((left, right) => {
-          const order = ["power", "energy", "temperature", "humidity", "battery", "signal_strength", "pressure", "current", "voltage"];
-          return order.indexOf(deviceClass(left.state)) - order.indexOf(deviceClass(right.state));
+          const order = [
+            "power",
+            "energy",
+            "temperature",
+            "humidity",
+            "battery",
+            "signal_strength",
+            "pressure",
+            "current",
+            "voltage",
+          ];
+          return (
+            order.indexOf(deviceClass(left.state)) -
+            order.indexOf(deviceClass(right.state))
+          );
         })
         .slice(0, 6);
     }
@@ -774,41 +1087,53 @@
       const generation = (this._historyGeneration || 0) + 1;
       this._historyGeneration = generation;
       this._history = new Map();
-      if (!candidates.length || !this._hass?.callApi) { this._renderSoon(); return; }
+      if (!candidates.length || !this._hass?.callApi) {
+        this._renderSoon();
+        return;
+      }
       this._historyLoading = true;
       this._renderSoon();
       const start = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const ids = candidates.map(({entry}) => entry.entity_id).join(",");
+      const ids = candidates.map(({ entry }) => entry.entity_id).join(",");
       const path = `history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(ids)}&minimal_response&no_attributes`;
       try {
         const result = await this._hass.callApi("GET", path);
         if (generation !== this._historyGeneration) return;
         for (const series of Array.isArray(result) ? result : []) {
           const id = series[0]?.entity_id;
-          const values = series.map(item => ({
-            value:Number(item.state),
-            time:new Date(item.last_changed || item.last_updated).getTime(),
-          })).filter(item => Number.isFinite(item.value) && Number.isFinite(item.time));
+          const values = series
+            .map((item) => ({
+              value: Number(item.state),
+              time: new Date(item.last_changed || item.last_updated).getTime(),
+            }))
+            .filter(
+              (item) =>
+                Number.isFinite(item.value) && Number.isFinite(item.time),
+            );
           if (id && values.length) this._history.set(id, values);
         }
       } catch (_error) {
         // History is optional; live entities remain fully usable.
       } finally {
-        if (generation === this._historyGeneration) this._historyLoading = false;
+        if (generation === this._historyGeneration)
+          this._historyLoading = false;
         this._renderSoon();
       }
     }
 
     _formatState(state) {
       if (!state) return this._t("common.not_loaded");
-      try { return this._hass.formatEntityState?.(state) || state.state; }
-      catch (_error) { return state.state; }
+      try {
+        return this._hass.formatEntityState?.(state) || state.state;
+      } catch (_error) {
+        return state.state;
+      }
     }
 
     _formatHistoryValue(state, value) {
       if (!Number.isFinite(value)) return "";
       // Preserve the sample precision; HA applies the entity registry display settings.
-      const historicalState = {...state, state:String(value)};
+      const historicalState = { ...state, state: String(value) };
       try {
         const formatted = this._hass.formatEntityState?.(historicalState);
         if (formatted) return formatted;
@@ -817,7 +1142,10 @@
       }
       const language = languageFor(this._hass);
       if (!numberFormatters.has(language)) {
-        numberFormatters.set(language, new Intl.NumberFormat(language, {maximumFractionDigits:2}));
+        numberFormatters.set(
+          language,
+          new Intl.NumberFormat(language, { maximumFractionDigits: 2 }),
+        );
       }
       const number = numberFormatters.get(language).format(value);
       return `${number}${state.attributes.unit_of_measurement || ""}`;
@@ -832,47 +1160,82 @@
     }
 
     _plural(prefix, count) {
-      return this._t(pluralKey(prefix, count, this._hass), {count});
+      return this._t(pluralKey(prefix, count, this._hass), { count });
     }
 
     _summary() {
       const devices = this._integrationDevices();
-      const disabledDevices = devices.filter(device => device.disabled_by);
+      const disabledDevices = devices.filter((device) => device.disabled_by);
       const rooms = this._roomDevices(this._hub, devices);
       const hubDeviceId = this._hubDevice(this._hub, devices)?.id;
       const allEntries = this._integrationEntries(true);
-      const enabledEntries = allEntries.filter(entry => !entry.disabled_by);
-      const enabled = enabledEntries.filter(entry => hubDeviceId && entry.device_id === hubDeviceId);
-      const disabled = allEntries.filter(entry => (
-        entry.disabled_by && hubDeviceId && entry.device_id === hubDeviceId
-      ));
-      const disabledDeviceIds = new Set(disabledDevices.map(device => device.id));
+      const enabledEntries = allEntries.filter((entry) => !entry.disabled_by);
+      const enabled = enabledEntries.filter(
+        (entry) => hubDeviceId && entry.device_id === hubDeviceId,
+      );
+      const disabled = allEntries.filter(
+        (entry) =>
+          entry.disabled_by && hubDeviceId && entry.device_id === hubDeviceId,
+      );
+      const disabledDeviceIds = new Set(
+        disabledDevices.map((device) => device.id),
+      );
       const entities = enabledEntries
-        .filter(entry => !entry.device_id || !disabledDeviceIds.has(entry.device_id))
-        .map(entry => ({entry, state:this._hass?.states?.[entry.entity_id]}))
-        .filter(({state}) => state);
-      const offline = entities.filter(({state}) => unavailable(state));
-      const batteries = entities.filter(({state}) => (
-        deviceClass(state) === "battery"
-        && numeric(state)
-        && Number(state.state) < 20
-      ));
-      return {devices, disabledDevices, rooms, enabled, disabled, offline, batteries};
+        .filter(
+          (entry) =>
+            !entry.device_id || !disabledDeviceIds.has(entry.device_id),
+        )
+        .map((entry) => ({
+          entry,
+          state: this._hass?.states?.[entry.entity_id],
+        }))
+        .filter(({ state }) => state);
+      const offline = entities.filter(({ state }) => unavailable(state));
+      const batteries = entities.filter(
+        ({ state }) =>
+          deviceClass(state) === "battery" &&
+          numeric(state) &&
+          Number(state.state) < 20,
+      );
+      return {
+        devices,
+        disabledDevices,
+        rooms,
+        enabled,
+        disabled,
+        offline,
+        batteries,
+      };
     }
 
     _openEditor() {
-      if (!this._hass?.user?.is_admin || !this._config?.panel_id || !this._config?.hubs?.length) return;
+      if (
+        !this._hass?.user?.is_admin ||
+        !this._config?.panel_id ||
+        !this._config?.hubs?.length
+      )
+        return;
       const dialog = this.shadowRoot.querySelector?.("#config-dialog");
       if (dialog?.open) return;
-      const hub = this._config.hubs.includes(this._hub) ? this._hub : this._config.hubs[0];
+      const hub = this._config.hubs.includes(this._hub)
+        ? this._hub
+        : this._config.hubs[0];
       const settings = this._hubSettings(hub);
       this._editorDrafts = {
-        [hub]:{
-          hidden_sections:[...(Array.isArray(settings.hidden_sections) ? settings.hidden_sections : [])],
-          hidden_entities:[...(Array.isArray(settings.hidden_entities) ? settings.hidden_entities : [])],
-          show_entity_ids:Boolean(settings.show_entity_ids),
-          section_order:orderedGroupKeys(settings.section_order),
-          section_flow:sectionFlow(settings.section_flow),
+        [hub]: {
+          hidden_sections: [
+            ...(Array.isArray(settings.hidden_sections)
+              ? settings.hidden_sections
+              : []),
+          ],
+          hidden_entities: [
+            ...(Array.isArray(settings.hidden_entities)
+              ? settings.hidden_entities
+              : []),
+          ],
+          show_entity_ids: Boolean(settings.show_entity_ids),
+          section_order: orderedGroupKeys(settings.section_order),
+          section_flow: sectionFlow(settings.section_flow),
         },
       };
       this._editorHub = hub;
@@ -880,30 +1243,35 @@
       this._editorOpen = true;
       this._renderEditor();
       if (!customElements.get("ha-button-toggle-group")) {
-        this._ensureSectionFlowControl().then(loaded => {
+        this._ensureSectionFlowControl().then((loaded) => {
           if (loaded && this._editorOpen) this._renderEditor();
         });
       }
     }
 
     _ensureSectionFlowControl() {
-      if (customElements.get("ha-button-toggle-group")) return Promise.resolve(true);
-      if (this._sectionFlowControlPromise) return this._sectionFlowControlPromise;
+      if (customElements.get("ha-button-toggle-group"))
+        return Promise.resolve(true);
+      if (this._sectionFlowControlPromise)
+        return this._sectionFlowControlPromise;
       this._sectionFlowControlPromise = (async () => {
         await customElements.whenDefined("partial-panel-resolver");
         const resolver = document.createElement("partial-panel-resolver");
         const routeKey = "wiser-calendar-loader";
-        const panels = [{url_path:routeKey, component_name:"calendar"}];
+        const panels = [{ url_path: routeKey, component_name: "calendar" }];
         const routes = resolver.getRoutes?.(panels);
         let route = routes?.routes?.[routeKey];
-        let loadRoute = typeof route?.load === "function" ? route.load.bind(route) : null;
+        let loadRoute =
+          typeof route?.load === "function" ? route.load.bind(route) : null;
         if (typeof loadRoute !== "function") {
-          resolver.hass = {panels};
+          resolver.hass = { panels };
           resolver._updateRoutes?.();
           route = resolver.routerOptions?.routes?.[routeKey];
-          loadRoute = typeof route?.load === "function" ? route.load.bind(route) : null;
+          loadRoute =
+            typeof route?.load === "function" ? route.load.bind(route) : null;
         }
-        if (typeof loadRoute !== "function") throw new Error("Home Assistant calendar route is unavailable");
+        if (typeof loadRoute !== "function")
+          throw new Error("Home Assistant calendar route is unavailable");
         await loadRoute();
         await customElements.whenDefined("ha-button-toggle-group");
         return true;
@@ -930,40 +1298,47 @@
       this._editorError = "";
       this._updateEditorState();
       try {
-        const configs = Object.fromEntries((this._config.hubs || []).map(hub => {
-          const draft = this._editorDrafts[hub];
-          const settings = {...this._hubSettings(hub)};
-          if (!draft) return [hub, settings];
-          const hiddenSections = [...new Set(draft.hidden_sections)].sort();
-          const hiddenEntities = [...new Set(draft.hidden_entities)].sort();
-          if (hiddenSections.length) settings.hidden_sections = hiddenSections;
-          else delete settings.hidden_sections;
-          if (hiddenEntities.length) settings.hidden_entities = hiddenEntities;
-          else delete settings.hidden_entities;
-          if (draft.show_entity_ids) settings.show_entity_ids = true;
-          else delete settings.show_entity_ids;
-          const sectionOrder = orderedGroupKeys(draft.section_order);
-          if (sectionOrder.some((key, index) => key !== GROUP_KEYS[index])) {
-            settings.section_order = sectionOrder;
-          } else delete settings.section_order;
-          if (sectionFlow(draft.section_flow) === "vertical") settings.section_flow = "vertical";
-          else delete settings.section_flow;
-          return [hub, settings];
-        }));
+        const configs = Object.fromEntries(
+          (this._config.hubs || []).map((hub) => {
+            const draft = this._editorDrafts[hub];
+            const settings = { ...this._hubSettings(hub) };
+            if (!draft) return [hub, settings];
+            const hiddenSections = [...new Set(draft.hidden_sections)].sort();
+            const hiddenEntities = [...new Set(draft.hidden_entities)].sort();
+            if (hiddenSections.length)
+              settings.hidden_sections = hiddenSections;
+            else delete settings.hidden_sections;
+            if (hiddenEntities.length)
+              settings.hidden_entities = hiddenEntities;
+            else delete settings.hidden_entities;
+            if (draft.show_entity_ids) settings.show_entity_ids = true;
+            else delete settings.show_entity_ids;
+            const sectionOrder = orderedGroupKeys(draft.section_order);
+            if (sectionOrder.some((key, index) => key !== GROUP_KEYS[index])) {
+              settings.section_order = sectionOrder;
+            } else delete settings.section_order;
+            if (sectionFlow(draft.section_flow) === "vertical")
+              settings.section_flow = "vertical";
+            else delete settings.section_flow;
+            return [hub, settings];
+          }),
+        );
         await this._hass.callWS({
-          type:"wiser/panel/configure",
-          panel_id:this._config.panel_id,
+          type: "wiser/panel/configure",
+          panel_id: this._config.panel_id,
           configs,
         });
         this._config = {
           ...this._config,
-          card_configs:{...this._config.card_configs, ...configs},
+          card_configs: { ...this._config.card_configs, ...configs },
         };
         this._configFingerprint = JSON.stringify(this._config);
         this._closeEditor();
         this._loadHistory();
       } catch (error) {
-        this._editorError = this._t("panel.settings_save_error", {error:await errorMessage(this._hass, error, `wiser/panel/configure`)});
+        this._editorError = this._t("panel.settings_save_error", {
+          error: await errorMessage(this._hass, error, `wiser/panel/configure`),
+        });
       } finally {
         this._savingSettings = false;
         this._updateEditorState();
@@ -981,10 +1356,17 @@
         groupedEntities.get(groupFor(item.entry, item.state)).push(item);
       }
       const orderedSections = orderedGroupKeys(draft.section_order)
-        .map(key => ({key, ...GROUP_META.get(key), items:groupedEntities.get(key)}))
-        .filter(({items}) => items.length);
-      const entitySections = orderedSections.map(({key, titleKey, icon, items}) => {
-        const rows = items.map(({entry, state}) => `<ha-checkbox
+        .map((key) => ({
+          key,
+          ...GROUP_META.get(key),
+          items: groupedEntities.get(key),
+        }))
+        .filter(({ items }) => items.length);
+      const entitySections = orderedSections
+        .map(({ key, titleKey, icon, items }) => {
+          const rows = items
+            .map(
+              ({ entry, state }) => `<ha-checkbox
             class="visibility-row entity-visibility-row"
             data-action="visibility-entity"
             data-hub="${esc(hub)}"
@@ -995,8 +1377,10 @@
               ${esc(entityName(state, entry, this._hass))}
               <small>${esc(entry.entity_id)}</small>
             </span>
-          </ha-checkbox>`).join("");
-        return `<ha-expansion-panel
+          </ha-checkbox>`,
+            )
+            .join("");
+          return `<ha-expansion-panel
           class="entity-visibility-section"
           data-group="${esc(key)}"
           data-hub="${esc(hub)}"
@@ -1022,9 +1406,10 @@
           </div>
           <div class="visibility-list entity-visibility-list">${rows}</div>
         </ha-expansion-panel>`;
-      }).join("");
+        })
+        .join("");
       return `<section class="hub-editor" data-hub="${esc(hub)}">
-          <p>${this._t("panel.settings_description", {hub})}</p>
+          <p>${this._t("panel.settings_description", { hub })}</p>
           <div class="standalone-section-toggle entity-id-toggle">
             <ha-icon icon="mdi:identifier"></ha-icon>
             <span>${this._t("panel.show_entity_ids")}</span>
@@ -1060,10 +1445,14 @@
               ></ha-switch>
             </div>
           </section>
-          ${entitySections ? `<section>
+          ${
+            entitySections
+              ? `<section>
             <h3>${this._t("panel.entity_visibility")}</h3>
             <div class="entity-visibility-sections" data-hub="${esc(hub)}">${entitySections}</div>
-          </section>` : ""}
+          </section>`
+              : ""
+          }
         </section>`;
     }
 
@@ -1092,39 +1481,49 @@
       dialog.setAttribute("aria-label", heading);
       dialog.setAttribute("header-title", heading);
       dialog.heading = heading;
-      for (const checkbox of dialog.querySelectorAll?.("ha-checkbox[data-action]") || []) {
+      for (const checkbox of dialog.querySelectorAll?.(
+        "ha-checkbox[data-action]",
+      ) || []) {
         checkbox.checked = checkbox.hasAttribute("checked");
       }
-      for (const toggle of dialog.querySelectorAll?.("ha-switch[data-action]") || []) {
+      for (const toggle of dialog.querySelectorAll?.(
+        "ha-switch[data-action]",
+      ) || []) {
         toggle.checked = toggle.hasAttribute("checked");
-        toggle.addEventListener("click", event => event.stopPropagation());
+        toggle.addEventListener("click", (event) => event.stopPropagation());
       }
-      for (const toggle of dialog.querySelectorAll?.("ha-button-toggle-group.section-flow-options") || []) {
+      for (const toggle of dialog.querySelectorAll?.(
+        "ha-button-toggle-group.section-flow-options",
+      ) || []) {
         const draft = this._editorDrafts?.[toggle.dataset.hub];
         toggle.buttons = [
           {
-            label:this._t("panel.flow_horizontal"),
-            value:"horizontal",
-            iconPath:FLOW_HORIZONTAL_ICON_PATH,
+            label: this._t("panel.flow_horizontal"),
+            value: "horizontal",
+            iconPath: FLOW_HORIZONTAL_ICON_PATH,
           },
           {
-            label:this._t("panel.flow_vertical"),
-            value:"vertical",
-            iconPath:FLOW_VERTICAL_ICON_PATH,
+            label: this._t("panel.flow_vertical"),
+            value: "vertical",
+            iconPath: FLOW_VERTICAL_ICON_PATH,
           },
         ];
         toggle.active = draft?.section_flow || "horizontal";
-        toggle.addEventListener("value-changed", event => {
+        toggle.addEventListener("value-changed", (event) => {
           const value = event.detail?.value;
           if (!draft || !["horizontal", "vertical"].includes(value)) return;
           draft.section_flow = value;
           toggle.active = value;
         });
       }
-      for (const panel of dialog.querySelectorAll?.("ha-expansion-panel.entity-visibility-section") || []) {
+      for (const panel of dialog.querySelectorAll?.(
+        "ha-expansion-panel.entity-visibility-section",
+      ) || []) {
         panel.expanded = false;
       }
-      if (!("headerTitle" in (customElements.get("ha-dialog")?.prototype || {}))) {
+      if (
+        !("headerTitle" in (customElements.get("ha-dialog")?.prototype || {}))
+      ) {
         dialog.querySelector?.("#editor-actions")?.removeAttribute("slot");
       }
       dialog.open = true;
@@ -1133,26 +1532,34 @@
     _applyEditorSectionOrder(hub, visibleOrder) {
       const draft = this._editorDrafts?.[hub];
       const dialog = this.shadowRoot.querySelector?.("#config-dialog");
-      const editor = Array.from(dialog?.querySelectorAll?.(".hub-editor") || [])
-        .find(candidate => candidate.dataset.hub === hub);
-      const entitySections = editor?.querySelector?.(".entity-visibility-sections");
+      const editor = Array.from(
+        dialog?.querySelectorAll?.(".hub-editor") || [],
+      ).find((candidate) => candidate.dataset.hub === hub);
+      const entitySections = editor?.querySelector?.(
+        ".entity-visibility-sections",
+      );
       if (!draft || !entitySections) return;
       const visibleKeys = new Set(visibleOrder);
       let visibleIndex = 0;
-      draft.section_order = orderedGroupKeys(draft.section_order).map(group => (
-        visibleKeys.has(group) ? visibleOrder[visibleIndex++] : group
-      ));
-      const panels = new Map(Array.from(
-        entitySections?.querySelectorAll?.(".entity-visibility-section") || [],
-      ).map(panel => [panel.dataset.group, panel]));
-      for (const group of visibleOrder) entitySections?.append(panels.get(group));
+      draft.section_order = orderedGroupKeys(draft.section_order).map(
+        (group) =>
+          visibleKeys.has(group) ? visibleOrder[visibleIndex++] : group,
+      );
+      const panels = new Map(
+        Array.from(
+          entitySections?.querySelectorAll?.(".entity-visibility-section") ||
+            [],
+        ).map((panel) => [panel.dataset.group, panel]),
+      );
+      for (const group of visibleOrder)
+        entitySections?.append(panels.get(group));
     }
 
     _sectionDragStart(event) {
       const handle = event.target.closest?.(".entity-section-drag-handle");
       const row = handle?.closest?.(".entity-visibility-section");
       if (!row) return;
-      this._draggedSection = {hub:row.dataset.hub, group:row.dataset.group};
+      this._draggedSection = { hub: row.dataset.hub, group: row.dataset.group };
       row.classList.add("dragging");
       if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = "move";
@@ -1164,33 +1571,43 @@
       const dragged = this._draggedSection;
       if (!dragged) return null;
       const directRow = event.target.closest?.(".entity-visibility-section");
-      const container = directRow?.parentElement
-        || event.target.closest?.(".entity-visibility-sections");
+      const container =
+        directRow?.parentElement ||
+        event.target.closest?.(".entity-visibility-sections");
       if (!container || container.dataset.hub !== dragged.hub) return null;
-      const rows = Array.from(container.querySelectorAll(".entity-visibility-section"))
-        .filter(row => row.dataset.group !== dragged.group);
-      if (!rows.length) return {container, row:null, after:false};
+      const rows = Array.from(
+        container.querySelectorAll(".entity-visibility-section"),
+      ).filter((row) => row.dataset.group !== dragged.group);
+      if (!rows.length) return { container, row: null, after: false };
       if (directRow && directRow.dataset.group !== dragged.group) {
         const rect = directRow.getBoundingClientRect();
-        return {container, row:directRow, after:event.clientY >= rect.top + rect.height / 2};
+        return {
+          container,
+          row: directRow,
+          after: event.clientY >= rect.top + rect.height / 2,
+        };
       }
-      const nextRow = rows.find(row => {
+      const nextRow = rows.find((row) => {
         const rect = row.getBoundingClientRect();
         return event.clientY < rect.top + rect.height / 2;
       });
       return nextRow
-        ? {container, row:nextRow, after:false}
-        : {container, row:rows.at(-1), after:true};
+        ? { container, row: nextRow, after: false }
+        : { container, row: rows.at(-1), after: true };
     }
 
     _sectionDragOver(event) {
       const position = this._sectionDropPosition(event);
       if (!position) return;
       event.preventDefault();
-      for (const candidate of position.container.querySelectorAll(".entity-visibility-section")) {
+      for (const candidate of position.container.querySelectorAll(
+        ".entity-visibility-section",
+      )) {
         candidate.classList.remove("drop-before", "drop-after");
       }
-      position.row?.classList.add(position.after ? "drop-after" : "drop-before");
+      position.row?.classList.add(
+        position.after ? "drop-after" : "drop-before",
+      );
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     }
 
@@ -1203,14 +1620,20 @@
         this._clearSectionDrag();
         return;
       }
-      const visibleOrder = Array.from(position.container.querySelectorAll(".entity-visibility-section"))
-        .map(candidate => candidate.dataset.group)
-        .filter(group => group !== dragged.group);
+      const visibleOrder = Array.from(
+        position.container.querySelectorAll(".entity-visibility-section"),
+      )
+        .map((candidate) => candidate.dataset.group)
+        .filter((group) => group !== dragged.group);
       const targetIndex = visibleOrder.indexOf(position.row.dataset.group);
-      visibleOrder.splice(Math.max(0, targetIndex + (position.after ? 1 : 0)), 0, dragged.group);
+      visibleOrder.splice(
+        Math.max(0, targetIndex + (position.after ? 1 : 0)),
+        0,
+        dragged.group,
+      );
       const currentOrder = Array.from(
         position.container.querySelectorAll(".entity-visibility-section"),
-        candidate => candidate.dataset.group,
+        (candidate) => candidate.dataset.group,
       );
       if (visibleOrder.some((group, index) => group !== currentOrder[index])) {
         this._applyEditorSectionOrder(dragged.hub, visibleOrder);
@@ -1220,7 +1643,9 @@
 
     _clearSectionDrag() {
       this._draggedSection = null;
-      for (const row of this.shadowRoot.querySelectorAll?.(".entity-visibility-section") || []) {
+      for (const row of this.shadowRoot.querySelectorAll?.(
+        ".entity-visibility-section",
+      ) || []) {
         row.classList.remove("dragging", "drop-before", "drop-after");
       }
     }
@@ -1228,7 +1653,9 @@
     _updateEditorState() {
       const dialog = this.shadowRoot.querySelector?.("#config-dialog");
       if (!dialog || !this._editorOpen) return;
-      for (const button of dialog.querySelectorAll?.('[data-action="editor-cancel"], [data-action="editor-save"]') || []) {
+      for (const button of dialog.querySelectorAll?.(
+        '[data-action="editor-cancel"], [data-action="editor-save"]',
+      ) || []) {
         button.disabled = this._savingSettings;
       }
       const error = dialog.querySelector?.(".editor-error");
@@ -1236,14 +1663,17 @@
     }
 
     _control(entry, state) {
-      const id = esc(entry.entity_id), domain = domainOf(entry.entity_id);
+      const id = esc(entry.entity_id),
+        domain = domainOf(entry.entity_id);
       const disabled = this._busy.has(entry.entity_id)
         ? ' disabled aria-busy="true"'
         : "";
       if (unavailable(state)) return "";
       if (["switch", "light"].includes(domain)) {
         const active = state.state === "on";
-        const actionLabel = this._t(active ? "common.turn_off" : "common.turn_on");
+        const actionLabel = this._t(
+          active ? "common.turn_off" : "common.turn_on",
+        );
         return `<button
           class="mini toggle ${active ? "active" : ""}"
           data-action="service"
@@ -1254,7 +1684,8 @@
           ${disabled}
         ><ha-icon icon="mdi:power"></ha-icon></button>`;
       }
-      if (domain === "cover") return `<div class="row-actions">
+      if (domain === "cover")
+        return `<div class="row-actions">
         <button
           class="mini"
           data-action="service"
@@ -1294,14 +1725,19 @@
         >${this._t("common.run")}</button>`;
       }
       if (domain === "select") {
-        const options = Array.isArray(state.attributes.options) ? state.attributes.options : [];
+        const options = Array.isArray(state.attributes.options)
+          ? state.attributes.options
+          : [];
         const optionMarkup = options
-          .map(option => `<option ${option === state.state ? "selected" : ""}>${esc(option)}</option>`)
+          .map(
+            (option) =>
+              `<option ${option === state.state ? "selected" : ""}>${esc(option)}</option>`,
+          )
           .join("");
         return `<select
           data-action="select"
           data-entity="${id}"
-          aria-label="${esc(this._t("common.choose", {name:entityName(state, entry, this._hass)}))}"
+          aria-label="${esc(this._t("common.choose", { name: entityName(state, entry, this._hass) }))}"
           ${disabled}
         >${optionMarkup}</select>`;
       }
@@ -1332,7 +1768,11 @@
       </button>`;
     }
 
-    _entityDetailLink(entry, state, label = entityName(state, entry, this._hass)) {
+    _entityDetailLink(
+      entry,
+      state,
+      label = entityName(state, entry, this._hass),
+    ) {
       const name = entityName(state, entry, this._hass);
       return `<button
         type="button"
@@ -1343,7 +1783,7 @@
       >${esc(label)}</button>`;
     }
 
-    _entityRow({entry, state}) {
+    _entityRow({ entry, state }) {
       const alert = unavailable(state);
       const entityId = esc(entry.entity_id);
       return `<article class="entity-row ${alert ? "unavailable" : ""}">
@@ -1384,23 +1824,33 @@
         >
           <ha-icon icon="mdi:refresh"></ha-icon>
         </button>
-        <div class="charts">${candidates.map(({entry, state}, index) => {
-          const history = [...(this._history.get(entry.entity_id) || [])];
-          if (numeric(state)) history.push({value:Number(state.state),time:Date.now()});
-          const sampled = history.length > 96
-            ? history.filter((_, item) => (
-              item % Math.ceil(history.length / 96) === 0
-              || item === history.length - 1
-            ))
-            : history;
-          const graph = chartPoints(sampled);
-          const minimum = graph.min === null
-            ? this._t(this._historyLoading ? "common.loading" : "common.no_history")
-            : this._formatHistoryValue(state, graph.min);
-          const maximum = graph.max === null
-            ? ""
-            : this._formatHistoryValue(state, graph.max);
-          return `<article class="chart-card chart-${index % 4}">
+        <div class="charts">${candidates
+          .map(({ entry, state }, index) => {
+            const history = [...(this._history.get(entry.entity_id) || [])];
+            if (numeric(state))
+              history.push({ value: Number(state.state), time: Date.now() });
+            const sampled =
+              history.length > 96
+                ? history.filter(
+                    (_, item) =>
+                      item % Math.ceil(history.length / 96) === 0 ||
+                      item === history.length - 1,
+                  )
+                : history;
+            const graph = chartPoints(sampled);
+            const minimum =
+              graph.min === null
+                ? this._t(
+                    this._historyLoading
+                      ? "common.loading"
+                      : "common.no_history",
+                  )
+                : this._formatHistoryValue(state, graph.min);
+            const maximum =
+              graph.max === null
+                ? ""
+                : this._formatHistoryValue(state, graph.max);
+            return `<article class="chart-card chart-${index % 4}">
             <div class="chart-title">
               <span>
                 <ha-state-icon data-state-icon="${esc(entry.entity_id)}"></ha-state-icon>
@@ -1414,7 +1864,7 @@
               viewBox="0 0 300 86"
               preserveAspectRatio="none"
               role="img"
-              aria-label="${esc(this._t("panel.chart_history", {name:entityName(state, entry, this._hass)}))}"
+              aria-label="${esc(this._t("panel.chart_history", { name: entityName(state, entry, this._hass) }))}"
             >
               <defs>
                 <linearGradient id="fill-${index}" x1="0" y1="0" x2="0" y2="1">
@@ -1423,10 +1873,14 @@
                 </linearGradient>
               </defs>
               <path class="grid-line" d="M0 22H300M0 43H300M0 64H300"/>
-              ${graph.points ? `
+              ${
+                graph.points
+                  ? `
                 <polygon points="0,86 ${graph.points} 300,86" fill="url(#fill-${index})"/>
                 <polyline points="${graph.points}"/>
-              ` : ""}
+              `
+                  : ""
+              }
             </svg>
             <div class="chart-foot">
               <span>${minimum}</span>
@@ -1434,7 +1888,8 @@
               <span>${maximum}</span>
             </div>
           </article>`;
-        }).join("")}</div>
+          })
+          .join("")}</div>
       </details>`;
     }
 
@@ -1442,20 +1897,23 @@
       const settings = this._hubSettings();
       const hiddenSections = this._hiddenSections();
       const grouped = new Map(GROUPS.map(([key]) => [key, []]));
-      for (const item of entities) grouped.get(groupFor(item.entry, item.state)).push(item);
+      for (const item of entities)
+        grouped.get(groupFor(item.entry, item.state)).push(item);
       const renderedGroups = [];
       orderedGroupKeys(settings.section_order).forEach((key, order) => {
         if (hiddenSections.has(key)) return;
         const items = grouped.get(key);
         if (!items.length) return;
         const meta = GROUP_META.get(key);
-        const offline = items.filter(({state}) => unavailable(state)).length;
+        const offline = items.filter(({ state }) => unavailable(state)).length;
         const itemMarkup = items
-          .sort((a, b) => (
-            entityName(a.state, a.entry, this._hass)
-              .localeCompare(entityName(b.state, b.entry, this._hass), languageFor(this._hass))
-          ))
-          .map(item => this._entityRow(item))
+          .sort((a, b) =>
+            entityName(a.state, a.entry, this._hass).localeCompare(
+              entityName(b.state, b.entry, this._hass),
+              languageFor(this._hass),
+            ),
+          )
+          .map((item) => this._entityRow(item))
           .join("");
         const markup = `<details
           class="entity-group"
@@ -1476,29 +1934,38 @@
           </summary>
           <div class="entity-list">${itemMarkup}</div>
         </details>`;
-        renderedGroups.push({markup, weight:items.length + 1});
+        renderedGroups.push({ markup, weight: items.length + 1 });
       });
-      const columns = sectionFlow(settings.section_flow) === "vertical"
-        ? verticalGroupColumns(renderedGroups, this._groupColumnCount)
-        : horizontalGroupColumns(renderedGroups, this._groupColumnCount);
+      const columns =
+        sectionFlow(settings.section_flow) === "vertical"
+          ? verticalGroupColumns(renderedGroups, this._groupColumnCount)
+          : horizontalGroupColumns(renderedGroups, this._groupColumnCount);
       return columns
-        .filter(items => items.length)
-        .map(items => `<div class="group-column">${items.map(item => item.markup).join("")}</div>`)
+        .filter((items) => items.length)
+        .map(
+          (items) =>
+            `<div class="group-column">${items.map((item) => item.markup).join("")}</div>`,
+        )
         .join("");
     }
 
     _hydrateNativeEntityElements() {
-      for (const icon of this.shadowRoot.querySelectorAll?.("[data-state-icon]") || []) {
+      for (const icon of this.shadowRoot.querySelectorAll?.(
+        "[data-state-icon]",
+      ) || []) {
         icon.stateObj = this._displayState(icon.dataset.stateIcon);
         icon.stateColor = true;
       }
-      for (const display of this.shadowRoot.querySelectorAll?.("[data-state-display]") || []) {
+      for (const display of this.shadowRoot.querySelectorAll?.(
+        "[data-state-display]",
+      ) || []) {
         display.hass = this._hass;
         display.stateObj = this._displayState(display.dataset.stateDisplay);
       }
     }
 
-    _style() { return `<style>
+    _style() {
+      return `<style>
       :host {
         display: flex;
         flex-direction: column;
@@ -2342,20 +2809,29 @@
           width: 75px;
         }
       }
-    </style>`; }
+    </style>`;
+    }
 
     _render() {
       const scrollContainer = this.shadowRoot.host;
       const scrollTop = scrollContainer?.scrollTop || 0;
       const search = this.shadowRoot.querySelector?.("#search");
-      const searchFocused = Boolean(search && this.shadowRoot.activeElement === search);
-      const selection = searchFocused ? [search.selectionStart, search.selectionEnd] : null;
+      const searchFocused = Boolean(
+        search && this.shadowRoot.activeElement === search,
+      );
+      const selection = searchFocused
+        ? [search.selectionStart, search.selectionEnd]
+        : null;
       const activeElement = this.shadowRoot.activeElement;
-      const focusedHub = this._pendingHubFocus
-        || (activeElement?.dataset?.action === "hub" ? activeElement.dataset.hub : undefined);
+      const focusedHub =
+        this._pendingHubFocus ||
+        (activeElement?.dataset?.action === "hub"
+          ? activeElement.dataset.hub
+          : undefined);
       this._captureSectionState();
       if (!this._hass || !this._config) {
-        const panelContent = this.shadowRoot.querySelector?.("#panel-content") || this.shadowRoot;
+        const panelContent =
+          this.shadowRoot.querySelector?.("#panel-content") || this.shadowRoot;
         panelContent.innerHTML = `${this._style()}<p class="message">
           ${this._t("panel.loading")}
         </p>`;
@@ -2370,37 +2846,52 @@
       if (!alertCount) this._attentionOpen = false;
       if (!summary.disabledDevices.length) this._disabledDevicesOpen = false;
       if (!summary.disabled.length) this._disabledEntitiesOpen = false;
-      const disabledDeviceLinks = summary.disabledDevices.map(device => {
-        const name = device.name_by_user || device.name || device.model || device.id;
-        return `<a
+      const disabledDeviceLinks = summary.disabledDevices
+        .map((device) => {
+          const name =
+            device.name_by_user || device.name || device.model || device.id;
+          return `<a
           class="detail-link"
           href="/config/devices/device/${encodeURIComponent(device.id)}"
           aria-label="${esc(`${this._t("common.details")}: ${name}`)}"
         >${esc(name)}</a>`;
-      }).join("");
-      const disabledEntityLinks = summary.disabled.map(entry => (
-        this._entityDetailLink(entry, this._hass?.states?.[entry.entity_id])
-      )).join("");
-      const offlineEntityLinks = summary.offline.map(({entry, state}) => (
-        this._entityDetailLink(entry, state)
-      )).join("");
-      const batteryEntityLinks = summary.batteries.map(({entry, state}) => (
-        this._entityDetailLink(
-          entry,
-          state,
-          `${entityName(state, entry, this._hass)} (${this._formatState(state)})`,
+        })
+        .join("");
+      const disabledEntityLinks = summary.disabled
+        .map((entry) =>
+          this._entityDetailLink(entry, this._hass?.states?.[entry.entity_id]),
         )
-      )).join("");
+        .join("");
+      const offlineEntityLinks = summary.offline
+        .map(({ entry, state }) => this._entityDetailLink(entry, state))
+        .join("");
+      const batteryEntityLinks = summary.batteries
+        .map(({ entry, state }) =>
+          this._entityDetailLink(
+            entry,
+            state,
+            `${entityName(state, entry, this._hass)} (${this._formatState(state)})`,
+          ),
+        )
+        .join("");
       const entityGroups = this._groups(entities);
       const hubGeneration = this._hubGeneration();
-      const hubMetadata = [
-        hub?.manufacturer,
-        hub?.model,
-        hubGeneration ? this._t("panel.generation", {generation:hubGeneration}) : "",
-        hub?.sw_version ? this._t("panel.firmware", {version:hub.sw_version}) : "",
-      ].filter(Boolean).join(" · ") || this._t("panel.live_overview");
-      const diagnosticsButton = this._hass.user?.is_admin && this._hubId()
-        ? `<button
+      const hubMetadata =
+        [
+          hub?.manufacturer,
+          hub?.model,
+          hubGeneration
+            ? this._t("panel.generation", { generation: hubGeneration })
+            : "",
+          hub?.sw_version
+            ? this._t("panel.firmware", { version: hub.sw_version })
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || this._t("panel.live_overview");
+      const diagnosticsButton =
+        this._hass.user?.is_admin && this._hubId()
+          ? `<button
             type="button"
             class="diagnostics-button"
             data-action="diagnostics"
@@ -2410,17 +2901,21 @@
             <ha-icon icon="mdi:download"></ha-icon>
             <span class="diagnostics-label">${this._t("panel.download_diagnostics")}</span>
           </button>`
-        : "";
+          : "";
       const heroActions = diagnosticsButton
         ? `<div class="hero-actions">${diagnosticsButton}</div>`
         : "";
-      const hubTabs = hubs.length > 1 ? `<header>
+      const hubTabs =
+        hubs.length > 1
+          ? `<header>
         <nav
           id="hub-tabs"
           role="tablist"
           aria-label="${esc(this._t("panel.wiser_hubs"))}"
         >
-          ${hubs.map((name, index) => `<button
+          ${hubs
+            .map(
+              (name, index) => `<button
             type="button"
             id="hub-tab-${index}"
             class="hub-tab"
@@ -2430,21 +2925,28 @@
             tabindex="${name === this._hub ? 0 : -1}"
             data-action="hub"
             data-hub="${esc(name)}"
-          >${esc(name)}</button>`).join("")}
+          >${esc(name)}</button>`,
+            )
+            .join("")}
         </nav>
-      </header>` : "";
+      </header>`
+          : "";
       const activeHubIndex = Math.max(0, hubs.indexOf(this._hub));
-      const hubPanelAttributes = hubs.length > 1
-        ? ` role="tabpanel" aria-labelledby="hub-tab-${activeHubIndex}"`
-        : "";
-      const offlineAlert = summary.offline.length ? `<div class="alert-card error">
+      const hubPanelAttributes =
+        hubs.length > 1
+          ? ` role="tabpanel" aria-labelledby="hub-tab-${activeHubIndex}"`
+          : "";
+      const offlineAlert = summary.offline.length
+        ? `<div class="alert-card error">
         <ha-icon icon="mdi:alert-circle-outline"></ha-icon>
         <span>
-          <strong>${this._t("panel.unavailable_count", {count:summary.offline.length})}</strong><br>
+          <strong>${this._t("panel.unavailable_count", { count: summary.offline.length })}</strong><br>
           <small class="detail-list">${offlineEntityLinks}</small>
         </span>
-      </div>` : "";
-      const batteryAlert = summary.batteries.length ? `<div class="alert-card">
+      </div>`
+        : "";
+      const batteryAlert = summary.batteries.length
+        ? `<div class="alert-card">
         <ha-icon icon="mdi:battery-alert"></ha-icon>
         <span>
           <strong>${this._plural("panel.low_battery", summary.batteries.length)}</strong><br>
@@ -2453,9 +2955,11 @@
             <span>${this._t("panel.below_twenty_percent")}</span>
           </small>
         </span>
-      </div>` : "";
-      const alerts = offlineAlert || batteryAlert
-        ? `<div
+      </div>`
+        : "";
+      const alerts =
+        offlineAlert || batteryAlert
+          ? `<div
             id="attention-details"
             class="alerts"
             role="region"
@@ -2463,7 +2967,7 @@
             aria-label="${esc(this._t("panel.attention_details"))}"
             ${this._attentionOpen ? "" : "hidden"}
           >${offlineAlert}${batteryAlert}</div>`
-        : "";
+          : "";
       const disabledDeviceDetails = summary.disabledDevices.length
         ? `<div
             id="disabled-devices-details"
@@ -2486,7 +2990,7 @@
             class="alerts"
             role="region"
             tabindex="-1"
-            aria-label="${esc(this._t("panel.disabled_entities_details", {count:summary.disabled.length}))}"
+            aria-label="${esc(this._t("panel.disabled_entities_details", { count: summary.disabled.length }))}"
             ${this._disabledEntitiesOpen ? "" : "hidden"}
           ><div class="alert-card">
             <ha-icon icon="mdi:cancel"></ha-icon>
@@ -2558,7 +3062,8 @@
             ${entityGroups || (!entities.length ? `<p class="empty">${this._t("panel.empty")}</p>` : "")}
           </div>`;
 
-      const panelContent = this.shadowRoot.querySelector?.("#panel-content") || this.shadowRoot;
+      const panelContent =
+        this.shadowRoot.querySelector?.("#panel-content") || this.shadowRoot;
       panelContent.innerHTML = `${this._style()}${hubTabs}<div class="page">
         <div id="hub-panel-content" data-hub="${esc(this._hub)}"${hubPanelAttributes}>
         <section class="hero">
@@ -2580,10 +3085,14 @@
             ${attentionMetric}
           </div>
         </section>
-        ${this._error ? `<div class="message error" role="alert">
+        ${
+          this._error
+            ? `<div class="message error" role="alert">
           ${esc(this._error)}
           <button data-action="retry">${this._t("common.retry")}</button>
-        </div>` : ""}
+        </div>`
+            : ""
+        }
         ${disabledDeviceDetails}
         ${disabledEntityDetails}
         ${alerts}
@@ -2599,32 +3108,43 @@
             >
           </label>
           <span class="status-line">
-            ${this._loading
-              ? this._t("panel.discovering")
-              : this._t("panel.hub_entities_shown", {count:entities.length})}
+            ${
+              this._loading
+                ? this._t("panel.discovering")
+                : this._t("panel.hub_entities_shown", {
+                    count: entities.length,
+                  })
+            }
           </span>
         </div>
         ${content}
         </div>
       </div>`;
       this._hydrateNativeEntityElements();
-      for (const group of this.shadowRoot.querySelectorAll?.("details.entity-group") || []) {
-        if (sectionState.closedGroups.has(group.dataset.group)) group.open = false;
+      for (const group of this.shadowRoot.querySelectorAll?.(
+        "details.entity-group",
+      ) || []) {
+        if (sectionState.closedGroups.has(group.dataset.group))
+          group.open = false;
       }
       if (!sectionState.chartsOpen) {
-        const nextCharts = this.shadowRoot.querySelector?.("details.charts-section");
+        const nextCharts = this.shadowRoot.querySelector?.(
+          "details.charts-section",
+        );
         if (nextCharts) nextCharts.open = false;
       }
       if (selection) {
         const nextSearch = this.shadowRoot.querySelector("#search");
-        nextSearch?.focus({preventScroll:true});
+        nextSearch?.focus({ preventScroll: true });
         nextSearch?.setSelectionRange(...selection);
       }
       if (focusedHub) {
         const nextTab = Array.from(
-          this.shadowRoot.querySelectorAll?.('[role="tab"][data-action="hub"]') || [],
-        ).find(tab => tab.dataset.hub === focusedHub);
-        nextTab?.focus({preventScroll:true});
+          this.shadowRoot.querySelectorAll?.(
+            '[role="tab"][data-action="hub"]',
+          ) || [],
+        ).find((tab) => tab.dataset.hub === focusedHub);
+        nextTab?.focus({ preventScroll: true });
         this._pendingHubFocus = undefined;
       }
       // Restore the scroll position only after the new DOM has its final shape.
@@ -2638,23 +3158,45 @@
       if (!target) return;
       const action = target.dataset.action;
       if (action === "more") {
-        this.dispatchEvent(new CustomEvent("hass-more-info", {detail:{entityId:target.dataset.entity},bubbles:true,composed:true}));
+        this.dispatchEvent(
+          new CustomEvent("hass-more-info", {
+            detail: { entityId: target.dataset.entity },
+            bubbles: true,
+            composed: true,
+          }),
+        );
       } else if (action === "service") {
         const entityId = target.dataset.entity;
         if (this._busy.has(entityId)) return;
         this._busy.add(entityId);
-        const optimistic = target.dataset.service === "turn_on" ? "on"
-          : target.dataset.service === "turn_off" ? "off"
-          : target.dataset.service === "open_cover" ? "opening"
-          : target.dataset.service === "close_cover" ? "closing" : null;
+        const optimistic =
+          target.dataset.service === "turn_on"
+            ? "on"
+            : target.dataset.service === "turn_off"
+              ? "off"
+              : target.dataset.service === "open_cover"
+                ? "opening"
+                : target.dataset.service === "close_cover"
+                  ? "closing"
+                  : null;
         if (optimistic) this._showOptimistic(entityId, optimistic);
         else this._renderSoon();
         try {
-          await this._hass.callService(target.dataset.domain, target.dataset.service, {entity_id:entityId});
+          await this._hass.callService(
+            target.dataset.domain,
+            target.dataset.service,
+            { entity_id: entityId },
+          );
           this._clearError();
         } catch (error) {
           if (optimistic) this._optimistic.delete(entityId);
-          this._error = this._t("panel.control_error", {error:await errorMessage(this._hass, error, `${target.dataset.domain}.${target.dataset.service}`)});
+          this._error = this._t("panel.control_error", {
+            error: await errorMessage(
+              this._hass,
+              error,
+              `${target.dataset.domain}.${target.dataset.service}`,
+            ),
+          });
           this._renderSoon();
         } finally {
           this._busy.delete(entityId);
@@ -2668,11 +3210,28 @@
         this._closeEditor();
       } else if (action === "editor-save") {
         await this._saveEditor();
-      } else if (["attention", "disabled-devices", "disabled-entities"].includes(action)) {
+      } else if (
+        ["attention", "disabled-devices", "disabled-entities"].includes(action)
+      ) {
         const toggles = {
-          attention:["#attention-details", "_attentionOpen", "panel.show_attention", "panel.hide_attention"],
-          "disabled-devices":["#disabled-devices-details", "_disabledDevicesOpen", "panel.show_disabled_devices", "panel.hide_disabled_devices"],
-          "disabled-entities":["#disabled-entities-details", "_disabledEntitiesOpen", "panel.show_disabled_entities", "panel.hide_disabled_entities"],
+          attention: [
+            "#attention-details",
+            "_attentionOpen",
+            "panel.show_attention",
+            "panel.hide_attention",
+          ],
+          "disabled-devices": [
+            "#disabled-devices-details",
+            "_disabledDevicesOpen",
+            "panel.show_disabled_devices",
+            "panel.hide_disabled_devices",
+          ],
+          "disabled-entities": [
+            "#disabled-entities-details",
+            "_disabledEntitiesOpen",
+            "panel.show_disabled_entities",
+            "panel.hide_disabled_entities",
+          ],
         };
         const [selector, stateProperty, showKey, hideKey] = toggles[action];
         const details = this.shadowRoot.querySelector(selector);
@@ -2680,10 +3239,13 @@
         this[stateProperty] = details.hidden;
         details.hidden = !this[stateProperty];
         target.setAttribute("aria-expanded", String(this[stateProperty]));
-        target.setAttribute("aria-label", this._t(this[stateProperty] ? hideKey : showKey));
+        target.setAttribute(
+          "aria-label",
+          this._t(this[stateProperty] ? hideKey : showKey),
+        );
         if (this[stateProperty]) {
-          details.focus({preventScroll:true});
-          details.scrollIntoView({behavior:"smooth", block:"nearest"});
+          details.focus({ preventScroll: true });
+          details.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       } else if (action === "retry") this._discover(true);
       else if (action === "history") {
@@ -2700,12 +3262,17 @@
         if (draft) draft.show_entity_ids = Boolean(target.checked);
         return;
       }
-      if (["visibility-section", "visibility-entity"].includes(target.dataset.action)) {
+      if (
+        ["visibility-section", "visibility-entity"].includes(
+          target.dataset.action,
+        )
+      ) {
         const draft = this._editorDrafts?.[target.dataset.hub];
         if (!draft) return;
-        const property = target.dataset.action === "visibility-section"
-          ? "hidden_sections"
-          : "hidden_entities";
+        const property =
+          target.dataset.action === "visibility-section"
+            ? "hidden_sections"
+            : "hidden_entities";
         const hidden = new Set(draft[property]);
         if (target.checked) hidden.delete(target.dataset.value);
         else hidden.add(target.dataset.value);
@@ -2719,16 +3286,28 @@
       try {
         if (target.dataset.action === "select") {
           this._showOptimistic(entityId, target.value);
-          await this._hass.callService("select", "select_option", {entity_id:entityId, option:target.value});
+          await this._hass.callService("select", "select_option", {
+            entity_id: entityId,
+            option: target.value,
+          });
           this._clearError();
         } else if (target.dataset.action === "number") {
           this._showOptimistic(entityId, target.value);
-          await this._hass.callService(target.dataset.domain, "set_value", {entity_id:entityId, value:Number(target.value)});
+          await this._hass.callService(target.dataset.domain, "set_value", {
+            entity_id: entityId,
+            value: Number(target.value),
+          });
           this._clearError();
         }
       } catch (error) {
         this._optimistic.delete(entityId);
-        this._error = this._t("panel.update_error", {error:await errorMessage(this._hass, error, `${target.dataset.domain}.${target.dataset.action === "select" ? "select_option" : "set_value"}`)});
+        this._error = this._t("panel.update_error", {
+          error: await errorMessage(
+            this._hass,
+            error,
+            `${target.dataset.domain}.${target.dataset.action === "select" ? "select_option" : "set_value"}`,
+          ),
+        });
         this._renderSoon();
       } finally {
         this._busy.delete(entityId);
@@ -2737,7 +3316,8 @@
     }
   }
 
-  if (!customElements.get("wiser-hub-panel")) customElements.define("wiser-hub-panel", WiserHubPanel);
+  if (!customElements.get("wiser-hub-panel"))
+    customElements.define("wiser-hub-panel", WiserHubPanel);
   window.WiserHubPanelTest = {
     groupFor,
     chartPoints,
@@ -2751,5 +3331,9 @@
     localize,
     orderedGroupKeys,
   };
-  console.info(`%c WISER-HUB-PANEL %c ${VERSION} `, "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;", "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;");
+  console.info(
+    `%c WISER-HUB-PANEL %c ${VERSION} `,
+    "color:#000;background:#3dcd58;font-weight:bold;padding:2px 6px;border-radius:4px 0 0 4px;",
+    "color:#3dcd58;background:#000;font-weight:bold;padding:2px 6px;border-radius:0 4px 4px 0;",
+  );
 })();

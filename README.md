@@ -54,6 +54,8 @@ The generated release asset is `dist/wiser-hub-panel.js`.
 
 ## Build commands
 
+Builds format source files with Prettier locally. CI checks formatting before bundling. Test builds also check formatting.
+
 Run from this repository with Node dependencies already installed:
 
 ```sh
